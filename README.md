@@ -45,8 +45,8 @@ docker compose up
 ```
 
 This starts the CMS with its own PostgreSQL database and MinIO (for files),
-applies migrations and serves the site at http://localhost:5120, with hot
-reload for the client.
+applies migrations and serves the site at http://localhost:5120. Client
+changes hot-reload, and the server restarts when its code changes.
 Every setting has a development default; put overrides in a `.env` file (see
 [DEVELOPMENT.md](DEVELOPMENT.md#settings)).
 
@@ -61,7 +61,7 @@ To run it without Docker, see [DEVELOPMENT.md](DEVELOPMENT.md#without-docker).
 
 | Script             | What it does                                                                      |
 | ------------------ | --------------------------------------------------------------------------------- |
-| `yarn dev`         | Applies migrations, then runs the server with Vite middleware and hot reload.     |
+| `yarn dev`         | Applies migrations, then runs the server with Vite middleware and reloading.      |
 | `yarn build`       | Builds the client into `dist/public` and bundles the server into `dist/index.js`. |
 | `yarn start`       | Runs the built server in production mode.                                         |
 | `yarn start:prod`  | Applies migrations, then `yarn start`. Used by the Docker image.                  |

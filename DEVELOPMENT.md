@@ -12,8 +12,10 @@ docker compose up
 
 - **`app`** builds the image and runs `yarn dev`, which applies pending
   migrations and serves http://localhost:5120. `client/`, `server/`, `shared/`
-  and `migrations/` are mounted, so client changes hot-reload; restart the
-  container (`docker compose restart app`) after server changes.
+  and `migrations/` are mounted, so client changes hot-reload, and the
+  server restarts itself (`tsx watch`) when a file under `server/` or
+  `shared/` changes. Restart the container (`docker compose restart app`)
+  to apply a new migration.
 - **`db`** is PostgreSQL 16, with its data in the `postgres-data` volume.
 - **`fileHosting`** is MinIO, the S3-compatible store for uploaded and synced
   images, with its data in the `minio-storage` volume.
