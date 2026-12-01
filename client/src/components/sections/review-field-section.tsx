@@ -7,9 +7,11 @@ type ReviewFieldProps = {
 
 const ReviewField = ({ content, title }: ReviewFieldProps) => {
   return (
-    <div className="gap-2 mb-4">
-      <h4 className="text-lg font-semibold">{title}</h4>
-      <SafeHtml html={content} />
+    <div className="mb-5 last:mb-0">
+      <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        {title}
+      </h4>
+      <SafeHtml html={content} className="article-body article-body--compact" />
     </div>
   )
 }

@@ -67,7 +67,7 @@ const ReviewFields = ({ review }: { review: Review }) => {
 
   return (
     <>
-      {fields.map(({ title, content }, index) => (
+      {fields.map(({ content, title }, index) => (
         <ReviewField
           key={`${title}-${index}`}
           title={title}

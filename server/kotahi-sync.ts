@@ -186,7 +186,9 @@ const syncReviews = async (
 
   for (const [review, isDecision] of incoming) {
     // Kotahi has already stripped fields that may not be published.
-    const jsonData = parseJson<KotahiReviewField[]>(review.jsonData, [])
+    const jsonData = parseJson<KotahiReviewField[]>(review.jsonData, []).filter(
+      r => r.fieldName !== '$verdict',
+    )
     if (!Array.isArray(jsonData) || !jsonData.length) continue
 
     const payload = {
