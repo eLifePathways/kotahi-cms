@@ -41,8 +41,6 @@ services:
       - ./vite.config.ts:/app/vite.config.ts
       - ./drizzle.config.ts:/app/drizzle.config.ts
       - ./tsconfig.json:/app/tsconfig.json
-      # Keep the image's (amd64) node_modules — do not let the host shadow it.
-      - /app/node_modules
     tty: true
     init: true
 
