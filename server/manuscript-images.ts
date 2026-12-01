@@ -87,9 +87,14 @@ export const imagesHandler = async (
       continue
     }
 
-    const altMatch = tag.match(/\salt="([^"]*)"/i)
-    const dataIdMatch = tag.match(/\sdata-id="([^"]*)"/i)
-    const baseName = altMatch?.[1] || dataIdMatch?.[1] || 'image'
+    // Name the copy after the image's Kotahi file id where there is one, so
+    // images that share an alt text (or have none, e.g. Word's "Picture")
+    // don't overwrite each other, keeping the alt text for its extension.
+    const attribute = (name: string) =>
+      tag.match(new RegExp(`\\s${name}="([^"]*)"`, 'i'))?.[1] || ''
+    const fileId = attribute('data-fileid') || attribute('data-id')
+    const label = attribute('alt') || attribute('data-original-name')
+    const baseName = [fileId, label].filter(Boolean).join('-') || 'image'
 
     const fileName = sanitizeFileName(`${folderName}-${baseName}`)
     const localUrl = await downloadFile(

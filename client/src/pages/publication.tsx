@@ -1,15 +1,24 @@
-import { useParams } from 'wouter'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { Link, useParams } from 'wouter'
 import { useQuery } from '@tanstack/react-query'
+import { format, isValid, parseISO } from 'date-fns'
+import { ArrowLeft, ExternalLink, ListTree } from 'lucide-react'
 import { KotahiReviewField } from '@shared/schema'
+import { getValueFromReviewField } from '@shared/utils'
 import { useTRPC, type RouterOutputs } from '@/utils/trpc'
 import { useGroup } from '@/hooks/use-group'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import NotFound from './not-found'
-import { SafeHtml } from '@/components/ui/safe-html'
-import { ExternalLink } from 'lucide-react'
-import { getValueFromReviewField } from '@shared/utils'
+import { SafeHtml, sanitizeHtml } from '@/components/ui/safe-html'
+import { prepareManuscript } from '@/lib/manuscript'
+import ArticleBody from '@/components/publication/article-body'
+import TableOfContents, {
+  scrollToId,
+  useActiveSection,
+  type TocItem,
+} from '@/components/publication/table-of-contents'
 import ReviewField from '../components/sections/review-field-section'
+import NotFound from './not-found'
 
 type Review = RouterOutputs['publicationAndReviews']['reviews'][number]
 
@@ -34,6 +43,16 @@ const getFieldContent = (reviewField: KotahiReviewField): string => {
 const byCreated = (a: Review, b: Review) =>
   new Date(a.created ?? 0).getTime() - new Date(b.created ?? 0).getTime()
 
+// Titles arrive as Wax HTML wrapped in a paragraph; keep only the inline part
+// so it can sit inside the <h1>.
+const inlineHtml = (html: string) => html.replace(/<\/?p\b[^>]*>/gi, ' ').trim()
+
+const formatDate = (value: string | Date | null | undefined) => {
+  if (!value) return null
+  const date = value instanceof Date ? value : parseISO(value)
+  return isValid(date) ? format(date, 'd MMMM yyyy') : null
+}
+
 const ReviewFields = ({ review }: { review: Review }) => {
   const fields = (review.jsonData ?? [])
     .map(field => ({
@@ -43,7 +62,7 @@ const ReviewFields = ({ review }: { review: Review }) => {
     .filter(({ content }) => content !== '')
 
   if (!fields.length) {
-    return <p className="text-muted-foreground mb-4">No content.</p>
+    return <p className="text-muted-foreground">No content.</p>
   }
 
   return (
@@ -59,122 +78,292 @@ const ReviewFields = ({ review }: { review: Review }) => {
   )
 }
 
+const Section = ({
+  id,
+  title,
+  children,
+}: {
+  id: string
+  title: string
+  children: ReactNode
+}) => (
+  <section id={id} className="scroll-mt-6 border-t border-border pt-8 pb-10">
+    <h2 className="mb-6 font-heading text-2xl font-bold text-primary">
+      {title}
+    </h2>
+    {children}
+  </section>
+)
+
+const PublicationSkeleton = () => (
+  <div className="container mx-auto px-4 py-8 lg:py-12">
+    <Skeleton className="mb-6 h-4 w-32 bg-muted" />
+    <Skeleton className="mb-3 h-9 w-3/4 bg-muted" />
+    <Skeleton className="mb-4 h-9 w-1/2 bg-muted" />
+    <Skeleton className="mb-10 h-4 w-2/5 bg-muted" />
+    <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12">
+      <div className="hidden space-y-3 lg:block">
+        <Skeleton className="h-4 w-24 bg-muted" />
+        <Skeleton className="h-4 w-32 bg-muted" />
+        <Skeleton className="mt-6 h-4 w-40 bg-muted" />
+        <Skeleton className="h-4 w-36 bg-muted" />
+        <Skeleton className="h-4 w-28 bg-muted" />
+      </div>
+      <div className="space-y-3">
+        <Skeleton className="mb-4 h-7 w-40 bg-muted" />
+        <Skeleton className="h-4 w-full bg-muted" />
+        <Skeleton className="h-4 w-full bg-muted" />
+        <Skeleton className="h-4 w-5/6 bg-muted" />
+        <Skeleton className="h-4 w-4/6 bg-muted" />
+      </div>
+    </div>
+  </div>
+)
+
 const PublicationPage = () => {
-  const { shortId } = useParams<{ shortId: number }>()
-
-  console.log('shortId', shortId)
-  console.log('typeof shortId', typeof shortId)
-
+  const { shortId } = useParams<{ shortId: string }>()
   const trpc = useTRPC()
   const { id: groupId } = useGroup()
+  const mobileTocRef = useRef<HTMLDetailsElement>(null)
 
   const { data, isLoading } = useQuery(
-    trpc.publicationAndReviews.queryOptions({ groupId, shortId }),
+    trpc.publicationAndReviews.queryOptions({
+      groupId,
+      shortId: Number(shortId),
+    }),
   )
 
-  if (isLoading) {
-    return (
-      <section className="container mx-auto px-4 py-12">
-        {/* Title */}
-        <Skeleton className="h-8 w-2/3 mb-4 bg-muted" />
+  const publication = data?.publication
 
-        {/* Abstract */}
-        <div className="space-y-2 mb-6">
-          <Skeleton className="h-4 w-full bg-muted" />
-          <Skeleton className="h-4 w-5/6 bg-muted" />
-          <Skeleton className="h-4 w-4/6 bg-muted" />
-        </div>
+  const manuscript = useMemo(
+    () => prepareManuscript(publication?.manuscriptText ?? ''),
+    [publication?.manuscriptText],
+  )
 
-        {/* Button */}
-        <Skeleton className="h-10 w-48 mb-10 bg-muted" />
+  const { peerReviews, decisions } = useMemo(() => {
+    const sorted = [...(data?.reviews ?? [])].sort(byCreated)
+    return {
+      peerReviews: sorted.filter(review => !review.isDecision),
+      decisions: sorted.filter(review => review.isDecision),
+    }
+  }, [data?.reviews])
 
-        {/* Reviews header */}
-        <Skeleton className="h-6 w-40 mb-4 bg-muted" />
+  const tocItems = useMemo(() => {
+    if (!publication) return []
+    const items: TocItem[] = []
 
-        {/* Review list */}
-        <ul className="space-y-4">
-          {[...Array(3)].map((_, i) => (
-            <li
-              key={i}
-              className="p-4 border rounded-lg bg-card space-y-3 shadow-xs"
-            >
-              {/* Reviewer */}
-              <Skeleton className="h-4 w-1/3 bg-muted" />
-              {/* Review JSON placeholder */}
-              <div className="space-y-2">
-                <Skeleton className="h-3 w-full bg-muted" />
-                <Skeleton className="h-3 w-5/6 bg-muted" />
-                <Skeleton className="h-3 w-2/3 bg-muted" />
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-    )
-  }
+    if (publication.abstract) items.push({ id: 'abstract', label: 'Abstract' })
 
-  if (!data) {
-    return <NotFound />
-  }
+    if (peerReviews.length) {
+      items.push({
+        id: 'peer-reviews',
+        label: peerReviews.length > 1 ? 'Peer reviews' : 'Peer review',
+        children:
+          peerReviews.length > 1
+            ? peerReviews.map((_, index) => ({
+                id: `review-${index + 1}`,
+                label: `Review ${index + 1}`,
+              }))
+            : undefined,
+      })
+    }
 
-  const { publication, reviews } = data
+    if (decisions.length) {
+      items.push({
+        id: 'decision',
+        label: decisions.length > 1 ? 'Decisions' : 'Decision',
+      })
+    }
 
-  const { abstract, authors, link, title, year, manuscriptText } = publication
+    if (manuscript.html.trim()) {
+      const children: TocItem[] = []
+      for (const heading of manuscript.headings) {
+        const item = { id: heading.id, label: heading.text }
+        const parent = children[children.length - 1]
+        if (heading.level === 2 && parent) {
+          parent.children = [...(parent.children ?? []), item]
+        } else {
+          children.push(item)
+        }
+      }
+      items.push({ id: 'full-text', label: 'Full text', children })
+    }
 
-  const sortedReviews = [...(reviews ?? [])].sort(byCreated)
-  const peerReviews = sortedReviews.filter(review => !review.isDecision)
-  const decisions = sortedReviews.filter(review => review.isDecision)
+    return items
+  }, [publication, peerReviews, decisions, manuscript])
+
+  const activeId = useActiveSection(tocItems)
+
+  // Honour a #section in the URL once the content is on the page.
+  useEffect(() => {
+    if (!data) return
+    const id = decodeURIComponent(window.location.hash.slice(1))
+    if (id) requestAnimationFrame(() => scrollToId(id))
+  }, [data])
+
+  if (isLoading) return <PublicationSkeleton />
+  if (!data || !publication) return <NotFound />
+
+  const { abstract, authors, link, title, year, publicationDate } = publication
+  const published = formatDate(publicationDate)
+
+  const sourceButton = link && (
+    <Button asChild variant="outline" size="sm">
+      <a href={link} target="_blank" rel="noopener noreferrer">
+        View source article <ExternalLink />
+      </a>
+    </Button>
+  )
 
   return (
-    <section className="container mx-auto px-4 py-12 gap-40">
-      <h1 className="text-3xl font-bold text-primary mb-4">
-        <SafeHtml html={title} />
-      </h1>
-      <p className="text-muted-foreground text-md mb-4">
-        {year} • {authors}
-      </p>
-      {link && (
-        <Button asChild className="mb-4">
-          <a href={link} target="_blank" rel="noopener noreferrer">
-            View Source Article <ExternalLink size={14} />
-          </a>
-        </Button>
-      )}
+    <div className="container mx-auto px-4 py-8 lg:py-12">
+      <Link
+        href="/publications"
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-primary"
+      >
+        <ArrowLeft className="size-4" /> All publications
+      </Link>
 
-      {abstract && (
-        <div className="text-muted-foreground mb-6">
-          <SafeHtml html={abstract} />
+      <header className="mt-6 mb-10 max-w-4xl">
+        <h1
+          className="font-heading text-3xl font-bold leading-tight text-foreground md:text-4xl"
+          dangerouslySetInnerHTML={{ __html: sanitizeHtml(inlineHtml(title)) }}
+        />
+        {authors && (
+          <p className="mt-4 text-base leading-relaxed text-foreground/90">
+            {authors}
+          </p>
+        )}
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm text-muted-foreground">
+          <span>
+            Published{' '}
+            {published ? (
+              <time dateTime={publicationDate}>{published}</time>
+            ) : (
+              year
+            )}
+          </span>
+          {peerReviews.length > 0 && (
+            <span>
+              {peerReviews.length}{' '}
+              {peerReviews.length > 1 ? 'peer reviews' : 'peer review'}
+            </span>
+          )}
+          <span className="lg:hidden">{sourceButton}</span>
         </div>
-      )}
+      </header>
 
-      {!peerReviews.length && !decisions.length && (
-        <p className="text-muted-foreground mb-6">No reviews yet.</p>
-      )}
+      <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12">
+        <aside className="hidden lg:block">
+          <div className="sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto pb-6">
+            <dl className="mb-6 space-y-1 text-sm">
+              <dt className="font-semibold text-foreground">Published</dt>
+              <dd className="text-muted-foreground">{published ?? year}</dd>
+            </dl>
+            {sourceButton && <div className="mb-8">{sourceButton}</div>}
+            {tocItems.length > 0 && (
+              <>
+                <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Contents
+                </h2>
+                <TableOfContents items={tocItems} activeId={activeId} />
+              </>
+            )}
+          </div>
+        </aside>
 
-      {peerReviews.map((review, index) => (
-        <div key={review.id} className="mb-8">
-          <h3 className="text-2xl font-semibold text-primary mb-4">
-            Review {index + 1}
-          </h3>
-          <ReviewFields review={review} />
+        <div className="min-w-0 max-w-[52rem]">
+          {tocItems.length > 0 && (
+            <details
+              ref={mobileTocRef}
+              className="group mb-8 rounded-lg border border-border bg-muted/50 lg:hidden"
+            >
+              <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                <ListTree className="size-4 text-primary" />
+                Contents
+                <span className="ml-auto text-muted-foreground transition-transform group-open:rotate-180">
+                  ▾
+                </span>
+              </summary>
+              <div className="max-h-[60vh] overflow-y-auto px-4 pb-4">
+                <TableOfContents
+                  items={tocItems}
+                  activeId={activeId}
+                  onNavigate={() =>
+                    mobileTocRef.current?.removeAttribute('open')
+                  }
+                />
+              </div>
+            </details>
+          )}
+
+          {abstract && (
+            <section
+              id="abstract"
+              className="mb-10 scroll-mt-6 rounded-lg border border-border border-l-4 border-l-primary bg-muted/60 p-6 md:p-8"
+            >
+              <h2 className="mb-4 font-heading text-xl font-bold text-foreground">
+                Abstract
+              </h2>
+              <SafeHtml html={abstract} className="article-body" />
+            </section>
+          )}
+
+          {!peerReviews.length && !decisions.length && (
+            <p className="mb-10 text-muted-foreground">No reviews yet.</p>
+          )}
+
+          {peerReviews.length > 0 && (
+            <Section
+              id="peer-reviews"
+              title={peerReviews.length > 1 ? 'Peer reviews' : 'Peer review'}
+            >
+              <div className="space-y-6">
+                {peerReviews.map((review, index) => (
+                  <article
+                    key={review.id}
+                    id={`review-${index + 1}`}
+                    className="scroll-mt-6 rounded-lg border border-border bg-card p-6 shadow-xs"
+                  >
+                    <h3 className="mb-5 flex items-center gap-3 font-heading text-lg font-semibold text-foreground">
+                      <span className="flex size-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                        {index + 1}
+                      </span>
+                      Review {index + 1}
+                    </h3>
+                    <ReviewFields review={review} />
+                  </article>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {decisions.length > 0 && (
+            <Section
+              id="decision"
+              title={decisions.length > 1 ? 'Decisions' : 'Decision'}
+            >
+              <div className="space-y-6">
+                {decisions.map(decision => (
+                  <article
+                    key={decision.id}
+                    className="rounded-lg border border-border border-l-4 border-l-primary bg-card p-6 shadow-xs"
+                  >
+                    <ReviewFields review={decision} />
+                  </article>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {manuscript.html.trim() && (
+            <Section id="full-text" title="Full text">
+              <ArticleBody html={manuscript.html} />
+            </Section>
+          )}
         </div>
-      ))}
-
-      {decisions.length > 0 && (
-        <div className="mb-8">
-          <h3 className="text-2xl font-semibold text-primary mb-4">
-            {decisions.length > 1 ? 'Decisions' : 'Decision'}
-          </h3>
-          {decisions.map(decision => (
-            <div key={decision.id} className="mb-4">
-              <ReviewFields review={decision} />
-            </div>
-          ))}
-        </div>
-      )}
-
-      {manuscriptText && <SafeHtml html={manuscriptText} />}
-    </section>
+      </div>
+    </div>
   )
 }
 

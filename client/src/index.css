@@ -189,7 +189,6 @@
     --sidebar-ring: 138 25.3% 38.8%;
 
     --radius: 0.5rem;
-
   }
 
   .dark {
@@ -267,6 +266,261 @@
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
     background-color: white !important;
+  }
+}
+
+/* ==========================================================================
+   ARTICLE BODY — manuscript, abstract and review HTML from Kotahi.
+   ========================================================================== */
+
+@layer components {
+  .article-body {
+    font-size: 1.0625rem;
+    line-height: 1.75;
+    color: var(--color-foreground);
+    overflow-wrap: break-word;
+  }
+
+  .article-body--compact {
+    font-size: 1rem;
+    line-height: 1.7;
+  }
+
+  .article-body > :first-child {
+    margin-top: 0;
+  }
+
+  .article-body > :last-child {
+    margin-bottom: 0;
+  }
+
+  .article-body p,
+  .article-body ul,
+  .article-body ol,
+  .article-body blockquote,
+  .article-body pre {
+    margin: 0 0 1.1em;
+  }
+
+  .article-body [id] {
+    scroll-margin-top: 1.5rem;
+  }
+
+  .article-body :is(h1, h2, h3, h4, h5, h6) {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--color-foreground);
+  }
+
+  .article-body h1,
+  .article-body h2 {
+    font-size: 1.5rem;
+    margin: 2.75rem 0 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .article-body h3 {
+    font-size: 1.25rem;
+    margin: 2.25rem 0 0.75rem;
+  }
+
+  .article-body h4 {
+    font-size: 1.0625rem;
+    margin: 1.75rem 0 0.5rem;
+  }
+
+  .article-body :is(h5, h6) {
+    font-size: 1rem;
+    margin: 1.5rem 0 0.5rem;
+  }
+
+  .article-body a {
+    color: var(--color-link);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+  }
+
+  .article-body a:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .article-body ul {
+    list-style: disc;
+    padding-left: 1.5rem;
+  }
+
+  .article-body ol {
+    list-style: decimal;
+    padding-left: 1.5rem;
+  }
+
+  .article-body li {
+    margin: 0.3em 0;
+    padding-left: 0.25rem;
+  }
+
+  .article-body li > p {
+    margin: 0;
+  }
+
+  .article-body blockquote {
+    border-left: 3px solid var(--color-primary);
+    padding: 0.25rem 0 0.25rem 1.25rem;
+    color: var(--color-muted-foreground);
+  }
+
+  .article-body code {
+    font-size: 0.875em;
+    background: var(--color-muted);
+    border-radius: var(--radius-sm);
+    padding: 0.1em 0.35em;
+  }
+
+  .article-body hr {
+    margin: 2.5rem 0;
+    border-color: var(--color-border);
+  }
+
+  /* MathJax output is baked in as inline SVG; Tailwind makes svg a block. */
+  .article-body svg {
+    display: inline-block;
+    max-width: 100%;
+  }
+
+  /* Figures ---------------------------------------------------------------- */
+
+  .article-body img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .article-body figure {
+    margin: 2.25rem 0;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-card);
+  }
+
+  .article-body figure img {
+    display: block;
+    margin: 0 auto;
+    border-radius: var(--radius-sm);
+    cursor: zoom-in;
+  }
+
+  .article-body figcaption {
+    margin-top: 1rem;
+    padding-top: 0.875rem;
+    border-top: 1px solid var(--color-border);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--color-muted-foreground);
+  }
+
+  /* Captions are "Figure 1: …" in italics; set the label off in bold. */
+  .article-body figcaption em,
+  .article-body .ms-table-caption em {
+    font-style: normal;
+  }
+
+  .article-body figcaption > em > em:first-child,
+  .article-body .ms-table-caption > em > em:first-child {
+    font-weight: 600;
+    color: var(--color-foreground);
+  }
+
+  /* Tables ----------------------------------------------------------------- */
+
+  .article-body .ms-table-figure {
+    margin: 2.25rem 0;
+  }
+
+  .article-body .ms-table-caption {
+    margin: 0 0 0.625rem;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--color-muted-foreground);
+  }
+
+  .article-body .ms-table-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-card);
+  }
+
+  .article-body .ms-table-scroll:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  .article-body table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Tables outside a .ms-table-scroll (e.g. in reviews) still get a frame. */
+  .article-body table:not(.ms-table-scroll table) {
+    margin: 1.5rem 0;
+    border: 1px solid var(--color-border);
+  }
+
+  .article-body :is(td, th) {
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--color-border);
+    min-width: 5rem;
+  }
+
+  .article-body :is(td, th) + :is(td, th) {
+    border-left: 1px solid var(--color-border);
+  }
+
+  .article-body tr:last-child > :is(td, th) {
+    border-bottom: 0;
+  }
+
+  .article-body :is(td, th) p {
+    margin: 0;
+  }
+
+  .article-body :is(td, th) p + p {
+    margin-top: 0.4em;
+  }
+
+  .article-body tbody tr:nth-child(even) > td {
+    background: color-mix(in srgb, var(--color-muted) 70%, transparent);
+  }
+
+  .article-body thead th,
+  .article-body tbody tr.ms-table-head-row > td {
+    background: var(--color-muted);
+    color: var(--color-foreground);
+    font-weight: 600;
+    border-bottom: 2px solid var(--color-border);
+    vertical-align: bottom;
+  }
+
+  .article-body tbody tr.ms-table-group-row > td {
+    background: color-mix(in srgb, var(--color-primary) 8%, var(--color-card));
+    color: var(--color-primary);
+    font-weight: 600;
+  }
+
+  .article-body table caption {
+    caption-side: top;
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    font-size: 0.875rem;
+    color: var(--color-muted-foreground);
   }
 }
 
