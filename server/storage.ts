@@ -40,12 +40,25 @@ import {
   type WebsiteSettings,
 } from '@shared/website'
 import { db } from './db'
-import { eq, ilike, and, gte, lte, or, inArray, asc, count } from 'drizzle-orm'
+import {
+  eq,
+  ilike,
+  and,
+  gte,
+  lte,
+  or,
+  inArray,
+  asc,
+  desc,
+  count,
+  sql,
+} from 'drizzle-orm'
 import { hashPassword } from './auth'
 
 // The database, or a transaction on it.
 type DbExecutor =
-  typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0]
+  | typeof db
+  | Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 // A group's Kotahi connection. Its Kotahi group id is kept on the group
 // (`kotahiGroupId`) and, for now, mirrored into the kotahi settings row.
@@ -404,6 +417,11 @@ export class DatabaseStorage {
       .select()
       .from(publications)
       .where(and(...conditions))
+      .orderBy(
+        sql`${publications.publishedAt} desc nulls last`,
+        desc(publications.publicationDate),
+        desc(publications.kotahiShortId),
+      )
   }
 
   // Review operations

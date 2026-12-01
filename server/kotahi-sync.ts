@@ -161,6 +161,9 @@ const toPublicationPayload = async (
     year: getYearFromInput(publishedOn),
     abstract: submission.$abstract || '',
     publicationDate: getValidDate(publishedOn),
+    publishedAt: manuscript.publishedDate
+      ? new Date(manuscript.publishedDate)
+      : null,
     link: submission.$sourceUri || null,
     manuscriptText,
   }

@@ -129,7 +129,8 @@ export type KotahiPublishedManuscript = {
   submissionWithFields?: string
   supplementaryFiles?: string
   publishedArtifacts: Array<KotahiPublishedArtifact>
-  publishedDate?: Date
+  // When the manuscript was last published in Kotahi, as an ISO timestamp.
+  publishedDate?: string
   printReadyPdfUrl?: string
   styledHtml?: string
   css?: string
@@ -179,7 +180,10 @@ export const publications = pgTable(
     authors: text('authors').notNull(),
     year: integer('year').notNull(),
     abstract: text('abstract').notNull(),
+    // The date shown on the site from submission form
     publicationDate: date('publication_date').notNull(),
+    // When the manuscript was last published in Kotahi (its Publish button).
+    publishedAt: timestamp('published_at', { withTimezone: true }),
     link: text('link'),
     manuscriptText: text('manuscript_text'),
   },
