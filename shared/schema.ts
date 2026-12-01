@@ -146,7 +146,8 @@ export const groups = pgTable('groups', {
   // The group's URL segment: /:groupSlug and /admin/:groupSlug.
   slug: text('slug').notNull().unique(),
   kotahiGroupId: uuid('kotahi_group_id').notNull(),
-  isActive: boolean('is_active').default(true),
+  isActive: boolean('is_active').notNull().default(true),
+  showReviewsLast: boolean('show_reviews_last').notNull().default(false),
 })
 
 export const teamMembers = pgTable('team_members', {

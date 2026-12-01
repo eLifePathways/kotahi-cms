@@ -334,6 +334,7 @@ export const appRouter = router({
             .min(1, { error: 'Name is required' })
             .optional(),
           isActive: z.boolean().optional(),
+          showReviewsLast: z.boolean().optional(),
           kotahi: groupKotahiSettingsInput.optional(),
           website: websiteSettingsSchema.optional(),
         }),

@@ -835,16 +835,18 @@ export class DatabaseStorage {
     data: {
       name?: string
       isActive?: boolean
+      showReviewsLast?: boolean
       kotahi?: GroupKotahiSettings
       website?: WebsiteSettings
     },
   ): Promise<Group | undefined> {
-    const { isActive, kotahi, name, website } = data
+    const { isActive, kotahi, name, showReviewsLast, website } = data
 
     return db.transaction(async tx => {
       const changes = {
         ...(name === undefined ? {} : { name }),
         ...(isActive === undefined ? {} : { isActive }),
+        ...(showReviewsLast === undefined ? {} : { showReviewsLast }),
         ...(kotahi ? { kotahiGroupId: kotahi.kotahiGroupId } : {}),
       }
 

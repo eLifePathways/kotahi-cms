@@ -78,6 +78,65 @@ const ReviewFields = ({ review }: { review: Review }) => {
   )
 }
 
+const ReviewsAndDecisions = ({
+  decisions,
+  peerReviews,
+}: {
+  decisions: Review[]
+  peerReviews: Review[]
+}) => {
+  return (
+    <>
+      {!peerReviews.length && !decisions.length && (
+        <p className="mb-10 text-muted-foreground">No reviews yet.</p>
+      )}
+
+      {peerReviews.length > 0 && (
+        <Section
+          id="peer-reviews"
+          title={peerReviews.length > 1 ? 'Peer reviews' : 'Peer review'}
+        >
+          <div className="space-y-6">
+            {peerReviews.map((review, index) => (
+              <article
+                key={review.id}
+                id={`review-${index + 1}`}
+                className="scroll-mt-6 rounded-lg border border-border bg-card p-6 shadow-xs"
+              >
+                <h3 className="mb-5 flex items-center gap-3 font-heading text-lg font-semibold text-foreground">
+                  <span className="flex size-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                    {index + 1}
+                  </span>
+                  Review {index + 1}
+                </h3>
+                <ReviewFields review={review} />
+              </article>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {decisions.length > 0 && (
+        <Section
+          id="decision"
+          title={decisions.length > 1 ? 'Decisions' : 'Decision'}
+        >
+          <div className="space-y-6">
+            {decisions.map(decision => (
+              <article
+                key={decision.id}
+                className="rounded-lg border border-border border-l-4 border-l-primary bg-card p-6 shadow-xs"
+              >
+                <ReviewFields review={decision} />
+              </article>
+            ))}
+          </div>
+        </Section>
+      )}
+    </>
+  )
+}
+
 const Section = ({
   id,
   title,
@@ -123,7 +182,7 @@ const PublicationSkeleton = () => (
 const PublicationPage = () => {
   const { shortId } = useParams<{ shortId: string }>()
   const trpc = useTRPC()
-  const { id: groupId } = useGroup()
+  const { id: groupId, showReviewsLast } = useGroup()
   const mobileTocRef = useRef<HTMLDetailsElement>(null)
 
   const { data, isLoading } = useQuery(
@@ -154,8 +213,10 @@ const PublicationPage = () => {
 
     if (publication.abstract) items.push({ id: 'abstract', label: 'Abstract' })
 
+    const reviewItems: TocItem[] = []
+
     if (peerReviews.length) {
-      items.push({
+      reviewItems.push({
         id: 'peer-reviews',
         label: peerReviews.length > 1 ? 'Peer reviews' : 'Peer review',
         children:
@@ -169,11 +230,13 @@ const PublicationPage = () => {
     }
 
     if (decisions.length) {
-      items.push({
+      reviewItems.push({
         id: 'decision',
         label: decisions.length > 1 ? 'Decisions' : 'Decision',
       })
     }
+
+    if (!showReviewsLast) items.push(...reviewItems)
 
     if (manuscript.html.trim()) {
       const children: TocItem[] = []
@@ -189,8 +252,10 @@ const PublicationPage = () => {
       items.push({ id: 'full-text', label: 'Full text', children })
     }
 
+    if (showReviewsLast) items.push(...reviewItems)
+
     return items
-  }, [publication, peerReviews, decisions, manuscript])
+  }, [publication, peerReviews, decisions, manuscript, showReviewsLast])
 
   const activeId = useActiveSection(tocItems)
 
@@ -309,57 +374,24 @@ const PublicationPage = () => {
             </section>
           )}
 
-          {!peerReviews.length && !decisions.length && (
-            <p className="mb-10 text-muted-foreground">No reviews yet.</p>
-          )}
-
-          {peerReviews.length > 0 && (
-            <Section
-              id="peer-reviews"
-              title={peerReviews.length > 1 ? 'Peer reviews' : 'Peer review'}
-            >
-              <div className="space-y-6">
-                {peerReviews.map((review, index) => (
-                  <article
-                    key={review.id}
-                    id={`review-${index + 1}`}
-                    className="scroll-mt-6 rounded-lg border border-border bg-card p-6 shadow-xs"
-                  >
-                    <h3 className="mb-5 flex items-center gap-3 font-heading text-lg font-semibold text-foreground">
-                      <span className="flex size-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-                        {index + 1}
-                      </span>
-                      Review {index + 1}
-                    </h3>
-                    <ReviewFields review={review} />
-                  </article>
-                ))}
-              </div>
-            </Section>
-          )}
-
-          {decisions.length > 0 && (
-            <Section
-              id="decision"
-              title={decisions.length > 1 ? 'Decisions' : 'Decision'}
-            >
-              <div className="space-y-6">
-                {decisions.map(decision => (
-                  <article
-                    key={decision.id}
-                    className="rounded-lg border border-border border-l-4 border-l-primary bg-card p-6 shadow-xs"
-                  >
-                    <ReviewFields review={decision} />
-                  </article>
-                ))}
-              </div>
-            </Section>
+          {!showReviewsLast && (
+            <ReviewsAndDecisions
+              decisions={decisions}
+              peerReviews={peerReviews}
+            />
           )}
 
           {manuscript.html.trim() && (
             <Section id="full-text" title="Full text">
               <ArticleBody html={manuscript.html} />
             </Section>
+          )}
+
+          {showReviewsLast && (
+            <ReviewsAndDecisions
+              decisions={decisions}
+              peerReviews={peerReviews}
+            />
           )}
         </div>
       </div>

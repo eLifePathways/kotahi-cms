@@ -199,6 +199,9 @@ const WebsiteSettingsForm = ({
 }) => {
   const [name, setName] = useState(group.name)
   const [isActive, setIsActive] = useState(group.isActive ?? true)
+  const [showReviewsLast, setShowReviewsLast] = useState(
+    group.showReviewsLast ?? false,
+  )
   const [description, setDescription] = useState(initial.description)
   const [contact, setContact] = useState(initial.contact)
   const [theme, setTheme] = useState(initial.theme)
@@ -225,6 +228,7 @@ const WebsiteSettingsForm = ({
       data: {
         name: name.trim(),
         isActive,
+        showReviewsLast,
         website: { description, contact, theme },
       },
     })
@@ -494,14 +498,43 @@ const WebsiteSettingsForm = ({
 
           <ThemePreview theme={theme} />
         </CardContent>
-        <CardFooter className="justify-end gap-4">
-          {failsWcag && (
+        {failsWcag && (
+          <CardFooter>
             <p className="flex items-center gap-2 text-sm text-warning">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               The colours don't meet WCAG AA. You can still save, but some
               visitors may struggle to read the site.
             </p>
-          )}
+          </CardFooter>
+        )}
+      </Card>
+      <Card>
+        <CardHeader>
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-1.5">
+              <CardTitle>Publications and Reviews</CardTitle>
+              <CardDescription>
+                How Kotahi publications and reviews are displayed in the CMS.
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
+            <div className="space-y-1">
+              <Label htmlFor="show-reviews-last">Show reviews last</Label>
+              <p className="text-sm text-muted-foreground">
+                Display reviews after the published article full text.
+              </p>
+            </div>
+            <Switch
+              id="show-reviews-last"
+              checked={showReviewsLast}
+              onCheckedChange={setShowReviewsLast}
+            />
+          </div>
+        </CardContent>
+        <CardFooter className="justify-end gap-4">
           <Button type="submit" disabled={updateGroup.isPending}>
             {updateGroup.isPending ? 'Saving...' : 'Save Website Settings'}
           </Button>

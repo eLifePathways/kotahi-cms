@@ -15,6 +15,13 @@
       "when": 1795167143153,
       "tag": "20261120093223_add_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796137438660,
+      "tag": "20261201150358_group_publication_settings",
+      "breakpoints": true
     }
   ]
 }
