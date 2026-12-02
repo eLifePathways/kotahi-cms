@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocation, useSearchParams } from 'wouter'
 import { Loader2, Search as SearchIcon, X } from 'lucide-react'
+import { formatAuthorNames } from '@shared/utils'
 
 const PAGE_SIZE = 10
 
@@ -160,7 +161,7 @@ const PublicationsSection = () => {
               key={publication.id}
               shortId={publication.kotahiShortId}
               title={publication.title}
-              authors={publication.authors}
+              authors={formatAuthorNames(publication.authors)}
               year={publication.year}
               abstract={publication.abstract}
               link={publication.link}

@@ -1,4 +1,8 @@
-import { KotahiReviewField, KotahiSettingsFormData } from './schema'
+import {
+  KotahiAuthor,
+  KotahiReviewField,
+  KotahiSettingsFormData,
+} from './schema'
 
 import { parse, isValid } from 'date-fns'
 
@@ -99,3 +103,25 @@ export const slugify = (value: string): string =>
     .replace(/[-_]*-[-_]*/g, '-')
     .replace(/_+/g, '_')
     .replace(/^[-_]+|[-_]+$/g, '')
+
+// "First Middle Last", skipping missing parts.
+export const authorName = (author: KotahiAuthor): string =>
+  [author.firstName, author.middleName, author.lastName]
+    .map(part => part?.trim())
+    .filter(Boolean)
+    .join(' ')
+
+export const formatAuthorNames = (authors: KotahiAuthor[]): string =>
+  authors.map(authorName).filter(Boolean).join(', ')
+
+// Splits a plain-text name as the publication_authors_json migration does:
+// the last word is the last name, and any words before it the first name.
+export const splitAuthorName = (name: string): KotahiAuthor => {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  const lastName = words.pop()
+
+  return {
+    ...(words.length ? { firstName: words.join(' ') } : {}),
+    ...(lastName ? { lastName } : {}),
+  }
+}

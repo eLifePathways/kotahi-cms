@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Link, useParams } from 'wouter'
 import { useQuery } from '@tanstack/react-query'
 import { format, isValid, parseISO } from 'date-fns'
-import { ArrowLeft, ExternalLink, ListTree } from 'lucide-react'
-import { KotahiReviewField } from '@shared/schema'
-import { getValueFromReviewField } from '@shared/utils'
+import { ArrowLeft, ExternalLink, ListTree, Mail } from 'lucide-react'
+import { KotahiAuthor, KotahiReviewField } from '@shared/schema'
+import { authorName, getValueFromReviewField } from '@shared/utils'
 import { useTRPC, type RouterOutputs } from '@/utils/trpc'
 import { useGroup } from '@/hooks/use-group'
 import { Button } from '@/components/ui/button'
@@ -75,6 +75,106 @@ const ReviewFields = ({ review }: { review: Review }) => {
         />
       ))}
     </>
+  )
+}
+
+const orcidUrl = (orcid: string) =>
+  /^https?:\/\//.test(orcid) ? orcid : `https://orcid.org/${orcid}`
+
+const OrcidIcon = () => (
+  <svg viewBox="0 0 24 24" className="size-4" aria-hidden="true">
+    <circle cx="12" cy="12" r="12" fill="#a6ce39" />
+    <text
+      x="12"
+      y="16"
+      fill="#fff"
+      fontFamily="Arial, sans-serif"
+      fontSize="11"
+      fontWeight="700"
+      textAnchor="middle"
+    >
+      iD
+    </text>
+  </svg>
+)
+
+const Authors = ({ authors }: { authors: KotahiAuthor[] }) => {
+  const affiliations: string[] = []
+
+  // Number only the affiliations of authors who are listed.
+  const people = authors
+    .filter(author => authorName(author))
+    .map(author => {
+      const rors = Array.isArray(author.ror)
+        ? author.ror
+        : author.ror
+          ? [author.ror]
+          : []
+
+      const numbers = rors
+        .filter(ror => ror?.label)
+        .map(({ label }) => {
+          if (!affiliations.includes(label)) affiliations.push(label)
+          return affiliations.indexOf(label) + 1
+        })
+
+      return { author, name: authorName(author), numbers }
+    })
+
+  if (!people.length) return null
+
+  return (
+    <div className="mt-4">
+      <ul
+        aria-label="Authors"
+        className="flex flex-wrap gap-x-1.5 gap-y-1 text-base leading-relaxed text-foreground/90"
+      >
+        {people.map(({ author, name, numbers }, index) => (
+          <li key={author.id ?? index} className="flex items-center">
+            {name}
+            {numbers.length > 0 && (
+              <sup className="ml-0.5 text-xs">{numbers.join(',')}</sup>
+            )}
+            {author.orcid && (
+              <a
+                href={orcidUrl(author.orcid)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={author.orcid}
+                aria-label={`ORCID iD of ${name}`}
+                className="ml-1.5 rounded-full"
+              >
+                <OrcidIcon />
+              </a>
+            )}
+            {author.email && (
+              <a
+                href={`mailto:${author.email}`}
+                title={author.email}
+                aria-label={`Email ${name}`}
+                className="ml-1.5 text-link hover:text-primary"
+              >
+                <Mail className="size-4" />
+              </a>
+            )}
+            {index < people.length - 1 && <span aria-hidden="true">,</span>}
+          </li>
+        ))}
+      </ul>
+      {affiliations.length > 0 && (
+        <ol
+          aria-label="Affiliations"
+          className="mt-2 space-y-0.5 text-sm text-muted-foreground"
+        >
+          {affiliations.map((label, index) => (
+            <li key={label}>
+              <sup className="mr-1">{index + 1}</sup>
+              {label}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   )
 }
 
@@ -294,11 +394,7 @@ const PublicationPage = () => {
           className="font-heading text-3xl font-bold leading-tight text-foreground md:text-4xl"
           dangerouslySetInnerHTML={{ __html: sanitizeHtml(inlineHtml(title)) }}
         />
-        {authors && (
-          <p className="mt-4 text-base leading-relaxed text-foreground/90">
-            {authors}
-          </p>
-        )}
+        <Authors authors={authors} />
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm text-muted-foreground">
           <span>
             Published{' '}

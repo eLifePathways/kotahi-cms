@@ -59,6 +59,22 @@ export type KotahiPublishedArtifact = {
   relatedDocumentType?: string
 }
 
+type Ror = {
+  label: string
+  value: string
+}
+
+export type KotahiAuthor = {
+  id?: string
+  firstName?: string
+  middleName?: string
+  lastName?: string
+  email?: string
+  orcid?: string
+  // Some forms store one affiliation, others a list.
+  ror?: Ror | Ror[]
+}
+
 export type KotahiEditor = {
   id?: string
   name: string
@@ -177,7 +193,7 @@ export const publications = pgTable(
     kotahiManuscriptId: uuid('kotahi_manuscript_id').notNull(),
     kotahiShortId: integer('kotahi_short_id').notNull(),
     title: text('title').notNull(),
-    authors: text('authors').notNull(),
+    authors: jsonb('authors').$type<KotahiAuthor[]>().notNull(),
     year: integer('year').notNull(),
     abstract: text('abstract').notNull(),
     // The date shown on the site from submission form

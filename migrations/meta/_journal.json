@@ -29,6 +29,13 @@
       "when": 1796140157711,
       "tag": "20261201154917_publication_published_at",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796150398909,
+      "tag": "20261201183958_publication_authors_json",
+      "breakpoints": true
     }
   ]
 }

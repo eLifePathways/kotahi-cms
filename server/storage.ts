@@ -365,12 +365,6 @@ export class DatabaseStorage {
     return updatedPublication
   }
 
-  async deletePublication(id: string): Promise<boolean> {
-    await db.delete(publications).where(eq(publications.id, id))
-
-    return true // Postgres doesn't easily return affected rows count
-  }
-
   async getPublicationsTotalCountForGroup(groupId: string): Promise<number> {
     const [totalCount] = await db
       .select({ count: count() })
@@ -407,7 +401,15 @@ export class DatabaseStorage {
       conditions.push(
         or(
           ilike(publications.title, searchPattern),
-          ilike(publications.authors, searchPattern),
+          sql`exists (
+            select 1 from jsonb_array_elements(${publications.authors}) as author
+            where concat_ws(
+              ' ',
+              nullif(author->>'firstName', ''),
+              nullif(author->>'middleName', ''),
+              nullif(author->>'lastName', '')
+            ) ilike ${searchPattern}
+          )`,
           ilike(publications.abstract, searchPattern),
         ),
       )

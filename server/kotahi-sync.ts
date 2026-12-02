@@ -3,17 +3,16 @@ import { storage } from './storage'
 import { imagesHandler } from './manuscript-images'
 import { makeSvgsFromLatex } from './manuscript-math'
 import { MANUSCRIPTS_PUBLISHED_SINCE_DATE } from '@shared/queries'
-import { getValidDate, getYearFromInput } from '@shared/utils'
+import { getValidDate, getYearFromInput, splitAuthorName } from '@shared/utils'
 import type {
   InsertPublication,
+  KotahiAuthor,
   KotahiPublishedManuscript,
   KotahiPublishedReview,
   KotahiReviewField,
   KotahiSettingsFormData,
   Publication,
 } from '@shared/schema'
-
-type KotahiAuthor = { firstName?: string; lastName?: string }
 
 type KotahiSubmission = {
   $title?: string
@@ -39,14 +38,6 @@ const parseJson = <T>(value: string | null | undefined, fallback: T): T => {
   } catch {
     return fallback
   }
-}
-
-const formatAuthors = (submission: KotahiSubmission): string => {
-  const names = (submission.$authors ?? [])
-    .map(a => [a.firstName, a.lastName].filter(Boolean).join(' '))
-    .filter(Boolean)
-
-  return names.length ? names.join(', ') : submission.firstAuthor || ''
 }
 
 // Inside a container, localhost is the container itself rather than the
@@ -157,7 +148,11 @@ const toPublicationPayload = async (
     title: submission.$title || '',
     kotahiManuscriptId: manuscript.id,
     kotahiShortId: manuscript.shortId,
-    authors: formatAuthors(submission),
+    authors: submission.$authors?.length
+      ? submission.$authors
+      : submission.firstAuthor
+        ? [splitAuthorName(submission.firstAuthor)]
+        : [],
     year: getYearFromInput(publishedOn),
     abstract: submission.$abstract || '',
     publicationDate: getValidDate(publishedOn),

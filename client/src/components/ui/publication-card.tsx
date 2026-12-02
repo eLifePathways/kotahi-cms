@@ -26,7 +26,9 @@ const PublicationCard = ({
           <SafeHtml html={title} />
         </h3>
         <p className="text-muted-foreground text-sm mb-3">
-          {year} • {authors}
+          {year}
+          {authors && ' • '}
+          {authors}
         </p>
         <div className="text-foreground mb-4 line-clamp-3">
           <SafeHtml html={abstract} />
