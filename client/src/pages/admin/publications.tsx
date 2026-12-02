@@ -12,63 +12,29 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
-  DialogClose,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
+  AlertCircle,
+  ExternalLink,
   Loader2,
   Pencil,
-  Trash,
   RefreshCw,
-  AlertCircle,
 } from 'lucide-react'
-import { z } from 'zod'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
-import { useTRPC, type RouterOutputs } from '@/utils/trpc'
+import { useTRPC } from '@/utils/trpc'
 import { useGroup } from '@/hooks/use-group'
-import { isKotahiSettingsFormData } from '@shared/utils'
+import { formatAuthorNames, isKotahiSettingsFormData } from '@shared/utils'
 import HeroSection from '@/components/sections/hero-section'
 import { SafeHtml } from '../../components/ui/safe-html'
 
-type Publication = RouterOutputs['publications'][number]
-
-const formSchema = z.object({
-  title: z.string().min(3, 'Title must be at least 3 characters'),
-  authors: z.string().min(3, 'Authors must be at least 3 characters'),
-  year: z.coerce
-    .number<string | number>()
-    .min(1900)
-    .max(new Date().getFullYear()),
-  abstract: z.string().min(10, 'Abstract must be at least 10 characters'),
-  publicationDate: z.string(),
-  link: z.string().url('Must be a valid URL').optional().or(z.literal('')),
-})
-
 export default function PublicationsAdmin() {
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
-  const [selectedPublication, setSelectedPublication] =
-    useState<Publication | null>(null)
   const [isFetchingPublications, setIsFetchingPublications] = useState(false)
-
   const [isEditingHeroSection, setEditingHeroSection] = useState(false)
   const [heroSectionFormData, setHeroSectionFormData] = useState({
     name: 'team',
@@ -78,7 +44,7 @@ export default function PublicationsAdmin() {
 
   const queryClient = useQueryClient()
   const trpc = useTRPC()
-  const { id: groupId } = useGroup()
+  const { id: groupId, slug: groupSlug } = useGroup()
   const { toast } = useToast()
 
   const { data: publications, isLoading: isLoadingPublications } = useQuery(
@@ -108,66 +74,6 @@ export default function PublicationsAdmin() {
     settings && isKotahiSettingsFormData(settings.formData)
       ? settings.formData.endpoint
       : null
-
-  const editForm = useForm<
-    z.input<typeof formSchema>,
-    unknown,
-    z.output<typeof formSchema>
-  >({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      title: '',
-      authors: '',
-      year: new Date().getFullYear(),
-      abstract: '',
-      publicationDate: new Date().toISOString().split('T')[0],
-      link: '',
-    },
-  })
-
-  const updatePublication = useMutation(
-    trpc.updatePublication.mutationOptions({
-      onSuccess: () => {
-        invalidatePublications()
-        setIsEditDialogOpen(false)
-        setSelectedPublication(null)
-        toast({
-          title: 'Publication updated',
-          description: 'The publication has been updated successfully.',
-        })
-      },
-      onError: error => {
-        console.error('Error updating publication:', error)
-        toast({
-          title: 'Error',
-          description: 'Failed to update publication. Please try again.',
-          variant: 'destructive',
-        })
-      },
-    }),
-  )
-
-  const deletePublication = useMutation(
-    trpc.deletePublication.mutationOptions({
-      onSuccess: () => {
-        invalidatePublications()
-        setIsDeleteDialogOpen(false)
-        setSelectedPublication(null)
-        toast({
-          title: 'Publication deleted',
-          description: 'The publication has been deleted successfully.',
-        })
-      },
-      onError: error => {
-        console.error('Error deleting publication:', error)
-        toast({
-          title: 'Error',
-          description: 'Failed to delete publication. Please try again.',
-          variant: 'destructive',
-        })
-      },
-    }),
-  )
 
   const refreshPublications = useMutation(
     trpc.syncFromKotahi.mutationOptions({
@@ -223,12 +129,6 @@ export default function PublicationsAdmin() {
     }
   }, [heroSectionData])
 
-  const onEditSubmit = (data: z.infer<typeof formSchema>) => {
-    if (selectedPublication) {
-      updatePublication.mutate({ id: selectedPublication.id, data })
-    }
-  }
-
   const handleEditHeroDescription = (e: React.FormEvent) => {
     e.preventDefault()
 
@@ -257,19 +157,6 @@ export default function PublicationsAdmin() {
       ...prev,
       [name]: value,
     }))
-  }
-
-  const loadPublicationData = (publication: Publication) => {
-    setSelectedPublication(publication)
-    editForm.reset({
-      title: publication.title,
-      authors: publication.authors,
-      year: publication.year,
-      abstract: publication.abstract,
-      publicationDate: publication.publicationDate,
-      link: publication.link || '',
-    })
-    setIsEditDialogOpen(true)
   }
 
   const handleRefreshPublications = async () => {
@@ -315,6 +202,11 @@ export default function PublicationsAdmin() {
           </Button>
         </div>
       </div>
+      <div>
+        <p className="text-muted-foreground mt-1">
+          Editorial decisions and publishing are handled in Kotahi.
+        </p>
+      </div>
 
       {isLoadingPublications ? (
         <div className="space-y-4">
@@ -346,7 +238,6 @@ export default function PublicationsAdmin() {
                   <TableHead>Title</TableHead>
                   <TableHead>Authors</TableHead>
                   <TableHead>Year</TableHead>
-                  <TableHead>Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -354,75 +245,24 @@ export default function PublicationsAdmin() {
                   publications.map(publication => (
                     <TableRow key={publication.id}>
                       <TableCell className="font-medium">
-                        <SafeHtml html={publication.title} />
+                        <a
+                          className="group inline-flex items-center gap-1.5 text-link hover:underline"
+                          href={`/${groupSlug}/publications/${publication.kotahiShortId}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <SafeHtml html={publication.title} />
+                          <ExternalLink
+                            aria-hidden="true"
+                            className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-link"
+                          />
+                          <span className="sr-only">(opens in a new tab)</span>
+                        </a>
                       </TableCell>
-                      <TableCell>{publication.authors}</TableCell>
-                      <TableCell>{publication.year}</TableCell>
                       <TableCell>
-                        <div className="flex items-center space-x-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => loadPublicationData(publication)}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-
-                          <Dialog
-                            open={
-                              isDeleteDialogOpen &&
-                              selectedPublication?.id === publication.id
-                            }
-                            onOpenChange={open =>
-                              !open && setSelectedPublication(null)
-                            }
-                          >
-                            <DialogTrigger asChild>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-destructive-text border-destructive/30 hover:bg-destructive/10"
-                                onClick={() => {
-                                  setSelectedPublication(publication)
-                                  setIsDeleteDialogOpen(true)
-                                }}
-                              >
-                                <Trash className="h-4 w-4" />
-                              </Button>
-                            </DialogTrigger>
-                            <DialogContent>
-                              <DialogHeader>
-                                <DialogTitle>Delete Publication</DialogTitle>
-                                <DialogDescription>
-                                  Are you sure you want to delete "
-                                  {publication.title}"? This action cannot be
-                                  undone.
-                                </DialogDescription>
-                              </DialogHeader>
-                              <DialogFooter>
-                                <DialogClose asChild>
-                                  <Button variant="outline">Cancel</Button>
-                                </DialogClose>
-                                <DialogClose asChild>
-                                  <Button
-                                    variant="destructive"
-                                    onClick={() =>
-                                      deletePublication.mutate({
-                                        id: publication.id,
-                                      })
-                                    }
-                                    disabled={deletePublication.isPending}
-                                  >
-                                    {deletePublication.isPending
-                                      ? 'Deleting...'
-                                      : 'Delete'}
-                                  </Button>
-                                </DialogClose>
-                              </DialogFooter>
-                            </DialogContent>
-                          </Dialog>
-                        </div>
+                        {formatAuthorNames(publication.authors)}
                       </TableCell>
+                      <TableCell>{publication.year}</TableCell>
                     </TableRow>
                   ))}
               </TableBody>
@@ -473,127 +313,6 @@ export default function PublicationsAdmin() {
               </Button>
             </DialogFooter>
           </form>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Edit Publication</DialogTitle>
-            <DialogDescription>
-              Update the details of this publication.
-            </DialogDescription>
-          </DialogHeader>
-
-          <Form {...editForm}>
-            <form
-              onSubmit={editForm.handleSubmit(onEditSubmit)}
-              className="space-y-4"
-            >
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField
-                  control={editForm.control}
-                  name="title"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Title</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={editForm.control}
-                  name="authors"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Authors</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={editForm.control}
-                  name="year"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Year</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min={1900}
-                          max={new Date().getFullYear()}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={editForm.control}
-                  name="publicationDate"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Publication Date</FormLabel>
-                      <FormControl>
-                        <Input type="date" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={editForm.control}
-                  name="link"
-                  render={({ field }) => (
-                    <FormItem className="col-span-2">
-                      <FormLabel>Link (optional)</FormLabel>
-                      <FormControl>
-                        <Input placeholder="https://" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={editForm.control}
-                  name="abstract"
-                  render={({ field }) => (
-                    <FormItem className="col-span-2">
-                      <FormLabel>Abstract</FormLabel>
-                      <FormControl>
-                        <Textarea rows={5} className="resize-none" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              <DialogFooter>
-                <Button type="submit" disabled={updatePublication.isPending}>
-                  {updatePublication.isPending ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Updating...
-                    </>
-                  ) : (
-                    'Update Publication'
-                  )}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
         </DialogContent>
       </Dialog>
     </div>

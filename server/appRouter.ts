@@ -5,7 +5,6 @@ import {
   insertHeroSectionSettingsSchema,
   insertIssueCommentSchema,
   insertIssueSchema,
-  insertPublicationSchema,
   insertTeamMemberSchema,
   insertUserSchema,
   insertWhatWeDoContentSchema,
@@ -667,43 +666,6 @@ export const appRouter = router({
       return { publication, reviews }
     }),
 
-  updatePublication: adminProcedure
-    .input(
-      z.object({
-        id: z.uuid(),
-        data: insertPublicationSchema
-          .omit({
-            groupId: true,
-            kotahiManuscriptId: true,
-            kotahiShortId: true,
-          })
-          .partial(),
-      }),
-    )
-    .mutation(async ({ input }) => {
-      const { data, id } = input
-
-      const updatedPublication = await storage.updatePublication(id, data)
-
-      if (!updatedPublication) {
-        throw new TRPCError({ code: 'NOT_FOUND' })
-      }
-
-      return updatedPublication
-    }),
-
-  deletePublication: adminProcedure
-    .input(z.object({ id: z.uuid() }))
-    .mutation(async ({ input }) => {
-      const { id } = input
-      const success = await storage.deletePublication(id)
-
-      if (!success) {
-        throw new TRPCError({ code: 'NOT_FOUND' })
-      }
-
-      return success
-    }),
   //#endregion publications
 
   //#region settings
