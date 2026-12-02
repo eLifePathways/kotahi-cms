@@ -21,7 +21,6 @@ import AdminSettings from '@/pages/admin/settings'
 import AdminAnalytics from '@/pages/admin/analytics'
 import AdminIssues from '@/pages/admin/issues'
 import AdminWhatWeDo from '@/pages/admin/what-we-do'
-import AdminGraphQL from '@/pages/admin/graphql'
 import AdminManage from '@/pages/admin/manage'
 import Login from '@/pages/login'
 
@@ -78,7 +77,6 @@ function Router() {
                 <Route path="/issues" component={AdminIssues} />
                 <Route path="/what-we-do" component={AdminWhatWeDo} />
                 <Route path="/settings" component={AdminSettings} />
-                {/* <Route path="/graphql" component={AdminGraphQL} /> */}
               </GroupProvider>
             </Route>
             <Route path="/*" component={AdminPage} />

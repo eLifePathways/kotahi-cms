@@ -26,16 +26,10 @@ export type KotahiSettingsFormData = {
 // settings (see shared/website.ts).
 export type SettingsFormData = KotahiSettingsFormData | WebsiteSettings
 
-export type KotahiConfig = {
-  id: string
-  active: boolean
-  flaxSiteUrl: string
-}
-
+// A group in a Kotahi instance, as listed for choosing a group's connection.
 export type KotahiGroup = {
   id: string
-  name: string
-  configs: Array<KotahiConfig>
+  name: string | null
 }
 
 export type KotahiManuscriptMeta = {

@@ -38,8 +38,8 @@ import {
   stripUserPassword,
 } from './auth'
 import {
-  fetchFromKotahi,
   fetchKotahiGroup,
+  fetchKotahiGroups,
   syncFromKotahi,
 } from './kotahi-sync'
 
@@ -194,55 +194,6 @@ export const appRouter = router({
     return { token: generateToken(user.id), user: stripUserPassword(user) }
   }),
   //#endregion auth
-
-  //#region graphql proxy
-  // Lets the admin GraphQL playground query Kotahi without CORS issues.
-  graphqlProxy: adminProcedure
-    .input(
-      z.object({
-        // Plain z.url() accepts "localhost:3000/graphql", with "localhost:" as
-        // the scheme.
-        endpoint: z.url({
-          protocol: /^https?$/,
-          error: 'Endpoint must be an http:// or https:// URL',
-        }),
-        query: z.string().min(1),
-        variables: z.record(z.string(), z.unknown()).optional(),
-        apiKey: z.string().nullish(),
-        groupId: z.string().nullish(),
-        headers: z.record(z.string(), z.string()).optional(),
-      }),
-    )
-    .mutation(async ({ input }) => {
-      const { apiKey, endpoint, groupId, headers, query, variables } = input
-
-      const response = await fetchFromKotahi(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...headers,
-          ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-          ...(groupId ? { 'X-Group-ID': groupId } : {}),
-        },
-        body: JSON.stringify({ query, variables: variables ?? {} }),
-      }).catch((error: Error) => {
-        throw new TRPCError({
-          code: 'BAD_GATEWAY',
-          message: error.message,
-          cause: error,
-        })
-      })
-
-      const data: unknown = await response.json().catch(() => {
-        throw new TRPCError({
-          code: 'BAD_GATEWAY',
-          message: `${endpoint} didn't return JSON (HTTP ${response.status}). Is it a GraphQL endpoint?`,
-        })
-      })
-
-      return { status: response.status, data }
-    }),
-  //#endregion graphql proxy
 
   //#region group
   createGroup: adminProcedure
@@ -570,6 +521,36 @@ export const appRouter = router({
   //#endregion issues
 
   //#region kotahi
+  // Lists a Kotahi instance's groups, for choosing a group's connection. The
+  // server makes the request, which avoids CORS and keeps the admin token
+  // away from Kotahi.
+  kotahiGroups: adminProcedure
+    .input(
+      z.object({
+        // Plain z.url() accepts "localhost:3000/graphql", with "localhost:" as
+        // the scheme.
+        endpoint: z.url({
+          protocol: /^https?$/,
+          error: 'Endpoint must be an http:// or https:// URL',
+        }),
+        apiKey: z.string().nullish(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      try {
+        return await fetchKotahiGroups({
+          endpoint: input.endpoint,
+          apiKey: input.apiKey || null,
+        })
+      } catch (error) {
+        throw new TRPCError({
+          code: 'BAD_GATEWAY',
+          message: error instanceof Error ? error.message : String(error),
+          cause: error,
+        })
+      }
+    }),
+
   syncFromKotahi: adminProcedure
     .input(groupInput)
     .mutation(async ({ input }) => {

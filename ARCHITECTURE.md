@@ -12,11 +12,11 @@ Kotahi group. Admin users are shared by every group.
                     ┌──────────────────────── Express 5 (server/index.ts) ───────────────────────┐
                     │                                                                            │
  Browser ──────────►│  analytics middleware ─► /api/trpc  (appRouter)  ─► storage ─► Drizzle ────┼──► PostgreSQL
- (React, TanStack   │                          /api/upload, /uploads   ─► S3 (MinIO in dev)       │
+ (React, TanStack   │                          /api/upload, /uploads   ─► S3 (MinIO in dev)      │
   Query, tRPC)      │                          everything else         ─► Vite (dev) or          │
                     │                                                     dist/public (prod)     │
                     └───────────────────────────────┬────────────────────────────────────────────┘
-                                                    │ syncFromKotahi / graphqlProxy
+                                                    │ syncFromKotahi / kotahiGroups
                                                     ▼
                                              Kotahi GraphQL API
 ```
@@ -70,13 +70,12 @@ Conventions in `appRouter.ts`:
 | ------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | analytics           |                                                                                  | `analyticsDevices`, `analyticsPopularPages`, `analyticsTrafficSources`, `analyticsVisitors`, `resetAnalytics` |
 | auth                | `login`                                                                          |                                                                                                               |
-| graphql proxy       |                                                                                  | `graphqlProxy`                                                                                                |
 | group               | `group`, `groupBySlug`, `activeGroups`, `groupWebsite`                           | `createGroup`, `groups`, `updateGroup`, `googleFonts`                                                         |
 | hero section        | `heroSectionByName`                                                              | `updateHeroSection`                                                                                           |
 | issue comments      |                                                                                  | `createIssueComment`, `issueComments`, `updateIssueComment`, `deleteIssueComment`                             |
 | issues              | `createIssue`                                                                    | `issues`, `issue`, `updateIssue`, `deleteIssue`                                                               |
-| kotahi              |                                                                                  | `syncFromKotahi`                                                                                              |
-| publications        | `publications`, `publicationsTotalCount`, `publication`, `publicationAndReviews` | `updatePublication`, `deletePublication`                                                                      |
+| kotahi              |                                                                                  | `kotahiGroups`, `syncFromKotahi`                                                                              |
+| publications        | `publications`, `publicationsTotalCount`, `publication`, `publicationAndReviews` |                                                                                                               |
 | settings            |                                                                                  | `settingsByPurpose`, `updateSettings`                                                                         |
 | team members        | `teamMembers`, `teamMember`                                                      | `createTeamMember`, `updateTeamMember`, `reorderTeamMembersForGroup`, `deleteTeamMember`                      |
 | users               |                                                                                  | `createUser`, `users`, `user`, `updateUser`, `deleteUser`                                                     |
@@ -131,7 +130,7 @@ Group slugs can't be `admin`, `analytics`, `login`, `manage` or `users`
 - Pages call `useTRPC()` and use `useQuery(trpc.x.queryOptions(input))` and
   `useMutation(trpc.x.mutationOptions(...))`. After a mutation they invalidate
   with `trpc.x.queryKey(input)` or `trpc.x.pathKey()`.
-- Where a call is made outside a hook (bulk deletes, the GraphQL group check)
+- Where a call is made outside a hook (bulk deletes, listing Kotahi's groups)
   they use `useTRPCClient()`.
 - `RouterInputs` and `RouterOutputs` in `client/src/utils/trpc.ts` give the
   types of any procedure's input and output.

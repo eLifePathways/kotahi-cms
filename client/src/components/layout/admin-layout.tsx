@@ -11,7 +11,6 @@ import {
   UserCog,
   AlertCircle,
   Layout,
-  Globe,
   Boxes,
 } from 'lucide-react'
 import { reservedGroupSlugs } from '@shared/utils'

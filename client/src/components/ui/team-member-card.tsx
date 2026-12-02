@@ -1,5 +1,5 @@
 import { Card, CardContent } from '@/components/ui/card'
-import { Mail, Globe, Link } from 'lucide-react'
+import { Globe, Link } from 'lucide-react'
 
 type SocialLinkProps = {
   href: string

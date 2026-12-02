@@ -7,6 +7,7 @@ import { getValidDate, getYearFromInput, splitAuthorName } from '@shared/utils'
 import type {
   InsertPublication,
   KotahiAuthor,
+  KotahiGroup,
   KotahiPublishedManuscript,
   KotahiPublishedReview,
   KotahiReviewField,
@@ -47,7 +48,7 @@ const localHostnames = ['localhost', '127.0.0.1', '[::1]', '0.0.0.0']
 
 // fetch, but a request that can't reach Kotahi at all fails with a message an
 // admin can act on rather than "fetch failed".
-export const fetchFromKotahi = async (endpoint: string, init: RequestInit) => {
+const fetchFromKotahi = async (endpoint: string, init: RequestInit) => {
   try {
     return await fetch(endpoint, init)
   } catch (error) {
@@ -91,17 +92,13 @@ const fetchPublishedManuscripts = async ({
 
 const GROUPS_QUERY = 'query groups { groups { id name } }'
 
-type KotahiGroupSummary = { id: string; name: string | null }
+type KotahiConnection = { endpoint: string; apiKey: string | null }
 
-export const fetchKotahiGroup = async ({
+// Lists a Kotahi instance's groups.
+export const fetchKotahiGroups = async ({
   apiKey,
   endpoint,
-  kotahiGroupId,
-}: {
-  endpoint: string
-  apiKey: string | null
-  kotahiGroupId: string
-}): Promise<KotahiGroupSummary | undefined> => {
+}: KotahiConnection): Promise<KotahiGroup[]> => {
   const response = await fetchFromKotahi(endpoint, {
     method: 'POST',
     headers: {
@@ -115,7 +112,9 @@ export const fetchKotahiGroup = async ({
     throw new Error(`Kotahi responded with ${response.status}`)
   }
 
-  const { data, errors } = await response.json()
+  const { data, errors } = await response.json().catch(() => {
+    throw new Error(`${endpoint} didn't return JSON. Is it a GraphQL endpoint?`)
+  })
 
   if (errors?.length) {
     throw new Error(
@@ -123,7 +122,16 @@ export const fetchKotahiGroup = async ({
     )
   }
 
-  const groups: KotahiGroupSummary[] = data?.groups ?? []
+  return data?.groups ?? []
+}
+
+export const fetchKotahiGroup = async ({
+  kotahiGroupId,
+  ...connection
+}: KotahiConnection & { kotahiGroupId: string }): Promise<
+  KotahiGroup | undefined
+> => {
+  const groups = await fetchKotahiGroups(connection)
 
   return groups.find(group => group.id === kotahiGroupId)
 }
