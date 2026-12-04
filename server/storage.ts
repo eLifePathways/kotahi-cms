@@ -51,9 +51,29 @@ import {
   asc,
   desc,
   count,
+  gt,
+  notExists,
   sql,
 } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { hashPassword } from './auth'
+
+const isLatestVersion = () => {
+  const newer = alias(publications, 'newer_version')
+
+  return notExists(
+    db
+      .select({ id: newer.id })
+      .from(newer)
+      .where(
+        and(
+          eq(newer.groupId, publications.groupId),
+          eq(newer.kotahiShortId, publications.kotahiShortId),
+          gt(newer.versionNumber, publications.versionNumber),
+        ),
+      ),
+  )
+}
 
 // The database, or a transaction on it.
 type DbExecutor =
@@ -324,6 +344,7 @@ export class DatabaseStorage {
   async getPublicationByShortIdForGroup(
     groupId: string,
     shortId: number,
+    versionNumber?: number,
   ): Promise<Publication | undefined> {
     const [publication] = await db
       .select()
@@ -332,9 +353,30 @@ export class DatabaseStorage {
         and(
           eq(publications.groupId, groupId),
           eq(publications.kotahiShortId, shortId),
+          versionNumber
+            ? eq(publications.versionNumber, versionNumber)
+            : isLatestVersion(),
         ),
       )
     return publication || undefined
+  }
+
+  async getPublicationVersions(groupId: string, shortId: number) {
+    return db
+      .select({
+        versionNumber: publications.versionNumber,
+        publicationDate: publications.publicationDate,
+      })
+      .from(publications)
+      .where(
+        and(
+          eq(publications.groupId, groupId),
+          eq(publications.kotahiShortId, shortId),
+          // A sync's new versions are negative until it numbers them.
+          gt(publications.versionNumber, 0),
+        ),
+      )
+      .orderBy(asc(publications.versionNumber))
   }
 
   async createPublication(
@@ -366,20 +408,52 @@ export class DatabaseStorage {
   }
 
   // Returns the Kotahi manuscript ids of the publications it deleted.
-  async deletePublicationsByManuscriptIds(ids: string[]): Promise<string[]> {
+  async deletePublicationsByManuscriptIds(
+    groupId: string,
+    ids: string[],
+  ): Promise<string[]> {
     const deleted = await db
       .delete(publications)
-      .where(inArray(publications.kotahiManuscriptId, ids))
+      .where(
+        and(
+          eq(publications.groupId, groupId),
+          inArray(publications.kotahiManuscriptId, ids),
+        ),
+      )
       .returning({ kotahiManuscriptId: publications.kotahiManuscriptId })
 
     return deleted.map(publication => publication.kotahiManuscriptId)
+  }
+
+  async setPublicationVersionNumbers(
+    groupId: string,
+    versionNumbers: Map<string, number>,
+  ): Promise<void> {
+    if (!versionNumbers.size) return
+
+    const numbered = sql.join(
+      [...versionNumbers].map(
+        ([manuscriptId, versionNumber]) =>
+          sql`(${manuscriptId}::uuid, ${versionNumber}::integer)`,
+      ),
+      sql`, `,
+    )
+
+    await db.execute(sql`
+      update ${publications}
+      set version_number = numbered.version_number
+      from (values ${numbered}) as numbered (kotahi_manuscript_id, version_number)
+      where ${publications.groupId} = ${groupId}
+        and ${publications.kotahiManuscriptId} = numbered.kotahi_manuscript_id
+        and ${publications.versionNumber} <> numbered.version_number
+    `)
   }
 
   async getPublicationsTotalCountForGroup(groupId: string): Promise<number> {
     const [totalCount] = await db
       .select({ count: count() })
       .from(publications)
-      .where(eq(publications.groupId, groupId)) // TODO: handle versioning
+      .where(and(eq(publications.groupId, groupId), isLatestVersion()))
 
     return totalCount.count
   }
@@ -391,6 +465,7 @@ export class DatabaseStorage {
   ): Promise<Array<Publication>> {
     const conditions: Parameters<typeof and> = [
       eq(publications.groupId, groupId),
+      isLatestVersion(),
     ]
 
     if (yearRanges) {

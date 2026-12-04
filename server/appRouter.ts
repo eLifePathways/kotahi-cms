@@ -627,24 +627,31 @@ export const appRouter = router({
     }),
 
   publicationAndReviews: publicProcedure
-    .input(groupInput.extend({ shortId: z.coerce.number().int().positive() }))
+    .input(
+      groupInput.extend({
+        shortId: z.coerce.number().int().positive(),
+        version: z.coerce.number().int().positive().optional(),
+      }),
+    )
     .query(async ({ input }) => {
-      const { groupId, shortId } = input
-
-      console.log('shoertID', shortId)
+      const { groupId, shortId, version } = input
 
       const publication = await storage.getPublicationByShortIdForGroup(
         groupId,
         shortId,
+        version,
       )
 
       if (!publication) {
         throw new TRPCError({ code: 'NOT_FOUND' })
       }
 
-      const reviews = await storage.getReviewsForPublication(publication.id)
+      const [reviews, versions] = await Promise.all([
+        storage.getReviewsForPublication(publication.id),
+        storage.getPublicationVersions(groupId, shortId),
+      ])
 
-      return { publication, reviews }
+      return { publication, reviews, versions }
     }),
 
   //#endregion publications

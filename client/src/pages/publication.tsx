@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Link, useParams } from 'wouter'
 import { useQuery } from '@tanstack/react-query'
 import { format, isValid, parseISO } from 'date-fns'
-import { ArrowLeft, ExternalLink, ListTree, Mail } from 'lucide-react'
+import { ArrowLeft, ExternalLink, History, ListTree, Mail } from 'lucide-react'
 import { KotahiAuthor, KotahiReviewField } from '@shared/schema'
 import { authorName, getValueFromReviewField } from '@shared/utils'
 import { useTRPC, type RouterOutputs } from '@/utils/trpc'
 import { useGroup } from '@/hooks/use-group'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SafeHtml, sanitizeHtml } from '@/components/ui/safe-html'
@@ -21,6 +22,12 @@ import ReviewField from '../components/sections/review-field-section'
 import NotFound from './not-found'
 
 type Review = RouterOutputs['publicationAndReviews']['reviews'][number]
+type Version = RouterOutputs['publicationAndReviews']['versions'][number]
+
+const versionHref = (shortId: number, versionNumber: number, latest: number) =>
+  versionNumber === latest
+    ? `/publications/${shortId}`
+    : `/publications/${shortId}/versions/${versionNumber}`
 
 // Select-style fields store option values; show their labels where we can.
 const getFieldContent = (reviewField: KotahiReviewField): string => {
@@ -237,6 +244,46 @@ const ReviewsAndDecisions = ({
   )
 }
 
+const VersionList = ({
+  current,
+  shortId,
+  versions,
+}: {
+  current: number
+  shortId: number
+  versions: Version[]
+}) => {
+  const latest = versions[versions.length - 1]?.versionNumber ?? current
+
+  return (
+    <ol className="space-y-1 text-sm">
+      {[...versions].reverse().map(({ publicationDate, versionNumber }) => {
+        const isCurrent = versionNumber === current
+
+        return (
+          <li key={versionNumber}>
+            <Link
+              href={versionHref(shortId, versionNumber, latest)}
+              aria-current={isCurrent ? 'page' : undefined}
+              className={cn(
+                '-mx-2 flex items-baseline justify-between gap-3 rounded px-2 py-1 transition-colors',
+                isCurrent
+                  ? 'bg-primary/10 font-semibold text-foreground'
+                  : 'text-muted-foreground hover:text-primary',
+              )}
+            >
+              <span>Version {versionNumber}</span>
+              <span className="text-xs font-normal text-muted-foreground">
+                {formatDate(publicationDate)}
+              </span>
+            </Link>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
 const Section = ({
   id,
   title,
@@ -280,7 +327,10 @@ const PublicationSkeleton = () => (
 )
 
 const PublicationPage = () => {
-  const { shortId } = useParams<{ shortId: string }>()
+  const { shortId, version } = useParams<{
+    shortId: string
+    version?: string
+  }>()
   const trpc = useTRPC()
   const { id: groupId, showReviewsLast } = useGroup()
   const mobileTocRef = useRef<HTMLDetailsElement>(null)
@@ -289,6 +339,7 @@ const PublicationPage = () => {
     trpc.publicationAndReviews.queryOptions({
       groupId,
       shortId: Number(shortId),
+      version: version ? Number(version) : undefined,
     }),
   )
 
@@ -369,8 +420,30 @@ const PublicationPage = () => {
   if (isLoading) return <PublicationSkeleton />
   if (!data || !publication) return <NotFound />
 
-  const { abstract, authors, link, title, year, publicationDate } = publication
+  const {
+    abstract,
+    authors,
+    kotahiShortId,
+    link,
+    title,
+    year,
+    publicationDate,
+    versionNumber,
+  } = publication
   const published = formatDate(publicationDate)
+
+  const { versions } = data
+  const latestVersion =
+    versions[versions.length - 1]?.versionNumber ?? versionNumber
+  const hasVersions = versions.length > 1
+
+  const versionList = hasVersions && (
+    <VersionList
+      current={versionNumber}
+      shortId={kotahiShortId}
+      versions={versions}
+    />
+  )
 
   const sourceButton = link && (
     <Button asChild variant="outline" size="sm">
@@ -404,6 +477,11 @@ const PublicationPage = () => {
               year
             )}
           </span>
+          {hasVersions && (
+            <span>
+              Version {versionNumber} of {versions.length}
+            </span>
+          )}
           {peerReviews.length > 0 && (
             <span>
               {peerReviews.length}{' '}
@@ -412,6 +490,21 @@ const PublicationPage = () => {
           )}
           <span className="lg:hidden">{sourceButton}</span>
         </div>
+        {versionNumber !== latestVersion && (
+          <p
+            role="note"
+            className="mt-6 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-border bg-muted/60 px-4 py-3 text-sm text-foreground"
+          >
+            <History className="size-4 shrink-0 text-primary" />
+            This is an earlier version of this article.
+            <Link
+              href={versionHref(kotahiShortId, latestVersion, latestVersion)}
+              className="font-semibold text-link hover:underline"
+            >
+              Read the latest version
+            </Link>
+          </p>
+        )}
       </header>
 
       <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12">
@@ -421,6 +514,14 @@ const PublicationPage = () => {
               <dt className="font-semibold text-foreground">Published</dt>
               <dd className="text-muted-foreground">{published ?? year}</dd>
             </dl>
+            {versionList && (
+              <div className="mb-6">
+                <h2 className="mb-2 text-sm font-semibold text-foreground">
+                  Versions
+                </h2>
+                {versionList}
+              </div>
+            )}
             {sourceButton && <div className="mb-8">{sourceButton}</div>}
             {tocItems.length > 0 && (
               <>
@@ -434,6 +535,18 @@ const PublicationPage = () => {
         </aside>
 
         <div className="min-w-0 max-w-[52rem]">
+          {versionList && (
+            <details className="group mb-4 rounded-lg border border-border bg-muted/50 lg:hidden">
+              <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                <History className="size-4 text-primary" />
+                Versions
+                <span className="ml-auto text-muted-foreground transition-transform group-open:rotate-180">
+                  ▾
+                </span>
+              </summary>
+              <div className="px-4 pb-4">{versionList}</div>
+            </details>
+          )}
           {tocItems.length > 0 && (
             <details
               ref={mobileTocRef}

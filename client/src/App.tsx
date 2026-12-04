@@ -96,6 +96,10 @@ function Router() {
                 <Route path="/team" component={Team} />
                 <Route path="/publications" component={Publications} />
                 <Route path="/publications/:shortId" component={Publication} />
+                <Route
+                  path="/publications/:shortId/versions/:version"
+                  component={Publication}
+                />
                 <Route path="/what-we-do" component={WhatWeDo} />
                 <Route path="/about-us" component={AboutUs} />
                 <Route path="/contact" component={Contact} />

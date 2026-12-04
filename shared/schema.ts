@@ -133,6 +133,8 @@ export type KotahiPublishedReview = {
 export type KotahiPublishedManuscript = {
   id: string
   shortId: number
+  parentId?: string | null
+  created: string
   status?: string
   meta?: KotahiManuscriptMeta
   submission: string
@@ -186,6 +188,7 @@ export const publications = pgTable(
       .references(() => groups.id),
     kotahiManuscriptId: uuid('kotahi_manuscript_id').notNull(),
     kotahiShortId: integer('kotahi_short_id').notNull(),
+    kotahiParentId: uuid('kotahi_parent_id'),
     title: text('title').notNull(),
     authors: jsonb('authors').$type<KotahiAuthor[]>().notNull(),
     year: integer('year').notNull(),
@@ -194,13 +197,19 @@ export const publications = pgTable(
     publicationDate: date('publication_date').notNull(),
     // When the manuscript was last published in Kotahi (its Publish button).
     publishedAt: timestamp('published_at', { withTimezone: true }),
+    versionNumber: integer('version_number').notNull(),
     link: text('link'),
     manuscriptText: text('manuscript_text'),
   },
   table => [
-    unique('publications_group_id_kotahi_short_id_unique').on(
+    unique('publications_group_id_kotahi_manuscript_id_unique').on(
+      table.groupId,
+      table.kotahiManuscriptId,
+    ),
+    unique('publications_group_id_kotahi_short_id_version_number_unique').on(
       table.groupId,
       table.kotahiShortId,
+      table.versionNumber,
     ),
   ],
 )

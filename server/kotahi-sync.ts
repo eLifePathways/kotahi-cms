@@ -137,10 +137,40 @@ export const fetchKotahiGroup = async ({
   return groups.find(group => group.id === kotahiGroupId)
 }
 
+// Numbers each manuscript's published versions in the order Kotahi created
+// them, by manuscript id. Kotahi sends only published versions, so one that
+// never was (eg. one sent back for revision) takes no number here, though it
+// does in Kotahi.
+const numberVersions = (
+  manuscripts: KotahiPublishedManuscript[],
+): Map<string, number> => {
+  const byShortId = new Map<number, KotahiPublishedManuscript[]>()
+
+  for (const manuscript of manuscripts) {
+    const versions = byShortId.get(manuscript.shortId) ?? []
+    versions.push(manuscript)
+    byShortId.set(manuscript.shortId, versions)
+  }
+
+  const versionNumbers = new Map<string, number>()
+
+  for (const versions of byShortId.values()) {
+    versions
+      .sort((a, b) => Date.parse(a.created) - Date.parse(b.created))
+      .forEach((version, index) => versionNumbers.set(version.id, index + 1))
+  }
+
+  return versionNumbers
+}
+
+// Everything but the version number, which the sync sets once every version
+// is saved.
+type PublicationPayload = Omit<InsertPublication, 'versionNumber'>
+
 const toPublicationPayload = async (
   groupId: string,
   manuscript: KotahiPublishedManuscript,
-): Promise<InsertPublication> => {
+): Promise<PublicationPayload> => {
   const submission = parseJson<KotahiSubmission>(manuscript.submission, {})
   const publishedOn =
     submission.datePublished || String(manuscript.publishedDate ?? '')
@@ -157,6 +187,7 @@ const toPublicationPayload = async (
     title: submission.$title || '',
     kotahiManuscriptId: manuscript.id,
     kotahiShortId: manuscript.shortId,
+    kotahiParentId: manuscript.parentId || null,
     authors: submission.$authors?.length
       ? submission.$authors
       : submission.firstAuthor
@@ -230,9 +261,10 @@ export const syncFromKotahi = async (
   const manuscripts = await fetchPublishedManuscripts(settings)
   const existing = await storage.getAllPublicationsForGroup(groupId)
 
-  // Kotahi returns the latest published version of each manuscript, whose id
-  // changes between versions; shortId does not.
-  const existingByShortId = new Map(existing.map(p => [p.kotahiShortId, p]))
+  const existingByManuscriptId = new Map(
+    existing.map(p => [p.kotahiManuscriptId, p]),
+  )
+  const versionNumbers = numberVersions(manuscripts)
 
   const result: SyncResult = { failed: [], synced: 0, unpublished: 0 }
 
@@ -240,11 +272,16 @@ export const syncFromKotahi = async (
   for (const manuscript of manuscripts) {
     try {
       const payload = await toPublicationPayload(groupId, manuscript)
-      const match = existingByShortId.get(manuscript.shortId)
+      const match = existingByManuscriptId.get(manuscript.id)
 
+      // A new version takes its number negated until every version is saved,
+      // clear of the numbers its manuscript's other versions hold until then.
       const publication: Publication | undefined = match
         ? await storage.updatePublication(match.id, payload)
-        : await storage.createPublication(payload)
+        : await storage.createPublication({
+            ...payload,
+            versionNumber: -(versionNumbers.get(manuscript.id) ?? 0),
+          })
 
       if (!publication) throw new Error('Publication could not be saved')
 
@@ -259,15 +296,17 @@ export const syncFromKotahi = async (
     }
   }
 
-  const existingByManuscriptId = existing.map(e => e.kotahiManuscriptId)
-  const incomingManuscriptsById = new Map(manuscripts.map(m => [m.id, m]))
-  const unpublishedManuscriptsId = existingByManuscriptId.filter(
-    e => !incomingManuscriptsById.has(e),
-  )
+  // A version Kotahi no longer sends was unpublished there.
+  const unpublishedManuscriptIds = existing
+    .map(publication => publication.kotahiManuscriptId)
+    .filter(manuscriptId => !versionNumbers.has(manuscriptId))
 
-  if (unpublishedManuscriptsId.length) {
+  if (unpublishedManuscriptIds.length) {
     const deletedManuscriptIds =
-      await storage.deletePublicationsByManuscriptIds(unpublishedManuscriptsId)
+      await storage.deletePublicationsByManuscriptIds(
+        groupId,
+        unpublishedManuscriptIds,
+      )
 
     for (const manuscriptId of deletedManuscriptIds) {
       await deleteManuscriptImages(manuscriptId).catch(error =>
@@ -280,6 +319,9 @@ export const syncFromKotahi = async (
 
     result.unpublished = deletedManuscriptIds.length
   }
+
+  // sync versions after manuscripts
+  await storage.setPublicationVersionNumbers(groupId, versionNumbers)
 
   return result
 }

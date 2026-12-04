@@ -1,8 +1,10 @@
 export const MANUSCRIPTS_PUBLISHED_SINCE_DATE = {
   query: `query {
-	manuscriptsPublishedSinceDate {
+	manuscriptsPublishedSinceDate (allVersions: true) {
 		id
 		shortId
+		parentId
+		created
 		totalCount
 		reviews {
 			id
