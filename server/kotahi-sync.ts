@@ -2,6 +2,7 @@ import { existsSync } from 'fs'
 import { storage } from './storage'
 import { deleteManuscriptImages, imagesHandler } from './manuscript-images'
 import { makeSvgsFromLatex } from './manuscript-math'
+import { pdfHandler } from './manuscript-pdf'
 import { MANUSCRIPTS_PUBLISHED_SINCE_DATE } from '@shared/queries'
 import { getValidDate, getYearFromInput, splitAuthorName } from '@shared/utils'
 import type {
@@ -170,6 +171,7 @@ type PublicationPayload = Omit<InsertPublication, 'versionNumber'>
 const toPublicationPayload = async (
   groupId: string,
   manuscript: KotahiPublishedManuscript,
+  existing?: Publication,
 ): Promise<PublicationPayload> => {
   const submission = parseJson<KotahiSubmission>(manuscript.submission, {})
   const publishedOn =
@@ -180,6 +182,12 @@ const toPublicationPayload = async (
   // convert LaTeX in Wax math nodes to inline SVG, mirroring flax.
   const manuscriptText = makeSvgsFromLatex(
     await imagesHandler(manuscript.meta?.source || '', manuscript.id),
+  )
+
+  const pdfUrl = await pdfHandler(
+    manuscript.files ?? [],
+    manuscript.id,
+    existing?.pdfUrl ?? null,
   )
 
   return {
@@ -201,6 +209,7 @@ const toPublicationPayload = async (
       : null,
     link: submission.$sourceUri || null,
     manuscriptText,
+    pdfUrl,
   }
 }
 
@@ -268,11 +277,12 @@ export const syncFromKotahi = async (
 
   const result: SyncResult = { failed: [], synced: 0, unpublished: 0 }
 
-  // Sequential on purpose: each manuscript may download several images.
+  // Sequential on purpose: each manuscript may download several images and a
+  // PDF.
   for (const manuscript of manuscripts) {
     try {
-      const payload = await toPublicationPayload(groupId, manuscript)
       const match = existingByManuscriptId.get(manuscript.id)
+      const payload = await toPublicationPayload(groupId, manuscript, match)
 
       // A new version takes its number negated until every version is saved,
       // clear of the numbers its manuscript's other versions hold until then.

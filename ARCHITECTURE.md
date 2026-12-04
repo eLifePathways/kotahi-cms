@@ -36,7 +36,7 @@ saving it.
 | `server/file-storage.ts`                         | Stores files in S3-compatible storage (MinIO in development) and serves them at `/uploads/<key>`.                                                                                                                                           |
 | `server/google-fonts.ts`                         | The Google Fonts catalogue (cached for a day) and the check that a custom font exists.                                                                                                                                                      |
 | `server/storage.ts`                              | All database reads and writes. Creating a group also seeds its settings rows and page headers, in one transaction (`seedDefaultsForGroup`).                                                                                                 |
-| `server/kotahi-sync.ts`                          | Fetches a group's published manuscripts from Kotahi and upserts its publications and reviews. Uses `manuscript-images.ts` and `manuscript-math.ts`. Also looks up a Kotahi group's name for a new group's default slug.                     |
+| `server/kotahi-sync.ts`                          | Fetches a group's published manuscripts from Kotahi and upserts its publications and reviews. Uses `manuscript-images.ts`, `manuscript-pdf.ts` and `manuscript-math.ts`. Also looks up a Kotahi group's name for a new group's default slug.                     |
 | `server/auth.ts`, `server/middleware.ts`         | Password hashing (bcrypt), JWT signing and checking, and `requireAuth` for the upload route.                                                                                                                                                |
 | `server/analytics.ts`, `server/analytics-api.ts` | Page-view tracking middleware, and the queries behind the analytics procedures.                                                                                                                                                             |
 | `server/db.ts`, `server/migrate.ts`              | The Drizzle client, and the migration runner used by `yarn db:migrate`.                                                                                                                                                                     |
@@ -176,7 +176,11 @@ one group:
    the review and decision fields whose form setting allows publishing.
 3. For each manuscript, the CMS copies its images into file storage under
    `manuscripts/<Kotahi id>/` (Kotahi's own image links expire), renders LaTeX
-   to SVG, and creates or updates the group's publication by short id.
+   to SVG, and creates or updates the group's publication by short id. If
+   Kotahi has made a print-ready PDF with Paged.js (a file tagged
+   `printReadyPdf`), the newest one is copied there too, named after its Kotahi
+   file id, and kept as the publication's `pdf_url`; the publication page offers
+   it as **Download PDF**.
 4. Reviews are matched by their Kotahi id: new ones are added, changed ones
    updated, and ones Kotahi no longer returns are removed. Reviews with no
    publishable fields are skipped.

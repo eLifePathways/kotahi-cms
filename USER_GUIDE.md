@@ -151,6 +151,10 @@ fetches the latest published version of every manuscript in the Kotahi group,
 with its images, and updates the publications it already has. Run it again
 whenever you publish or republish in Kotahi.
 
+If you've made a PDF of a manuscript in Kotahi (Production → Download → PDF),
+the sync copies the newest one and the publication page shows a **Download
+PDF** button. Make or remake the PDF in Kotahi, then sync again.
+
 You can correct a publication's details with **Edit**, but the next sync
 replaces them with Kotahi's. **Delete** removes a publication from the CMS
 until the next sync brings it back.

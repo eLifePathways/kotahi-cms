@@ -130,11 +130,20 @@ export type KotahiPublishedReview = {
   userId?: string
 }
 
+export type KotahiFile = {
+  id: string
+  created: string
+  name: string
+  tags?: string[] | null
+  storedObjects: Array<{ type: string; url?: string | null }>
+}
+
 export type KotahiPublishedManuscript = {
   id: string
   shortId: number
   parentId?: string | null
   created: string
+  files?: Array<KotahiFile> | null
   status?: string
   meta?: KotahiManuscriptMeta
   submission: string
@@ -200,6 +209,7 @@ export const publications = pgTable(
     versionNumber: integer('version_number').notNull(),
     link: text('link'),
     manuscriptText: text('manuscript_text'),
+    pdfUrl: text('pdf_url'),
   },
   table => [
     unique('publications_group_id_kotahi_manuscript_id_unique').on(

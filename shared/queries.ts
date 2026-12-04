@@ -38,6 +38,16 @@ export const MANUSCRIPTS_PUBLISHED_SINCE_DATE = {
 			role
 		}
 		status
+		files {
+			id
+			created
+			name
+			tags
+			storedObjects {
+				type
+				url
+			}
+		}
 		meta {
 			source 
 		}

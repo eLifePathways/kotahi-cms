@@ -1,17 +1,19 @@
 import { deleteFolder, saveFile } from './file-storage'
 
-// Manuscript images go to file storage under manuscripts/<Kotahi id>/, and
-// are served at /uploads/manuscripts/<Kotahi id>/<file>.
+// A manuscript version's images and PDF go to file storage under
+// manuscripts/<Kotahi id>/, and are served at
+// /uploads/manuscripts/<Kotahi id>/<file>.
 
-const imagesFolder = (manuscriptId: string) => `manuscripts/${manuscriptId}/`
+export const manuscriptFolder = (manuscriptId: string) =>
+  `manuscripts/${manuscriptId}/`
 
-// Deletes a manuscript version's images, e.g. once it's unpublished.
+// Deletes a manuscript version's images and PDF, e.g. once it's unpublished.
 export const deleteManuscriptImages = async (
   manuscriptId: string,
 ): Promise<void> => {
   if (!manuscriptId) return
 
-  await deleteFolder(imagesFolder(manuscriptId))
+  await deleteFolder(manuscriptFolder(manuscriptId))
 }
 
 const stringIsAValidUrl = (s: string): boolean => {
@@ -31,7 +33,7 @@ const sanitizeFileName = (name: string): string =>
 
 // Downloads a file into storage; returns the URL path it is served at, or
 // null if it couldn't be downloaded.
-const downloadFile = async (
+export const downloadFile = async (
   url: string,
   key: string,
 ): Promise<string | null> => {
@@ -40,7 +42,7 @@ const downloadFile = async (
 
     if (!res.ok) {
       console.error(
-        `Failed to download manuscript image (${res.status}): ${url}`,
+        `Failed to download manuscript file (${res.status}): ${url}`,
       )
       return null
     }
@@ -52,7 +54,7 @@ const downloadFile = async (
       res.headers.get('content-type') ?? undefined,
     )
   } catch (err) {
-    console.error('Error downloading manuscript image:', url, err)
+    console.error('Error downloading manuscript file:', url, err)
     return null
   }
 }
@@ -110,7 +112,7 @@ export const imagesHandler = async (
     const fileName = sanitizeFileName(`${folderName}-${baseName}`)
     const localUrl = await downloadFile(
       remoteSrc,
-      `${imagesFolder(folderName)}${fileName}`,
+      `${manuscriptFolder(folderName)}${fileName}`,
     )
 
     if (!localUrl) {

@@ -2,7 +2,14 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Link, useParams } from 'wouter'
 import { useQuery } from '@tanstack/react-query'
 import { format, isValid, parseISO } from 'date-fns'
-import { ArrowLeft, ExternalLink, History, ListTree, Mail } from 'lucide-react'
+import {
+  ArrowLeft,
+  Download,
+  ExternalLink,
+  History,
+  ListTree,
+  Mail,
+} from 'lucide-react'
 import { KotahiAuthor, KotahiReviewField } from '@shared/schema'
 import { authorName, getValueFromReviewField } from '@shared/utils'
 import { useTRPC, type RouterOutputs } from '@/utils/trpc'
@@ -53,6 +60,20 @@ const byCreated = (a: Review, b: Review) =>
 // Titles arrive as Wax HTML wrapped in a paragraph; keep only the inline part
 // so it can sit inside the <h1>.
 const inlineHtml = (html: string) => html.replace(/<\/?p\b[^>]*>/gi, ' ').trim()
+
+const pdfFileName = (title: string, shortId: number, version?: number) => {
+  const text = new DOMParser().parseFromString(title, 'text/html').body
+    .textContent
+  const name = (text ?? '')
+    .replace(/[\\/:*?"<>|\s]+/g, ' ')
+    .trim()
+    .slice(0, 150)
+    .trim()
+
+  const suffix = version ? ` (version ${version})` : ''
+
+  return `${name || `Publication ${shortId}`}${suffix}.pdf`
+}
 
 const formatDate = (value: string | Date | null | undefined) => {
   if (!value) return null
@@ -425,6 +446,7 @@ const PublicationPage = () => {
     authors,
     kotahiShortId,
     link,
+    pdfUrl,
     title,
     year,
     publicationDate,
@@ -445,12 +467,30 @@ const PublicationPage = () => {
     />
   )
 
-  const sourceButton = link && (
-    <Button asChild variant="outline" size="sm">
-      <a href={link} target="_blank" rel="noopener noreferrer">
-        View source article <ExternalLink />
-      </a>
-    </Button>
+  const articleButtons = (pdfUrl || link) && (
+    <div className="flex flex-wrap gap-2">
+      {pdfUrl && (
+        <Button asChild variant="outline" size="sm">
+          <a
+            href={pdfUrl}
+            download={pdfFileName(
+              title,
+              kotahiShortId,
+              hasVersions ? versionNumber : undefined,
+            )}
+          >
+            Download PDF <Download />
+          </a>
+        </Button>
+      )}
+      {link && (
+        <Button asChild variant="outline" size="sm">
+          <a href={link} target="_blank" rel="noopener noreferrer">
+            View source article <ExternalLink />
+          </a>
+        </Button>
+      )}
+    </div>
   )
 
   return (
@@ -488,7 +528,7 @@ const PublicationPage = () => {
               {peerReviews.length > 1 ? 'peer reviews' : 'peer review'}
             </span>
           )}
-          <span className="lg:hidden">{sourceButton}</span>
+          {articleButtons && <div className="lg:hidden">{articleButtons}</div>}
         </div>
         {versionNumber !== latestVersion && (
           <p
@@ -522,7 +562,7 @@ const PublicationPage = () => {
                 {versionList}
               </div>
             )}
-            {sourceButton && <div className="mb-8">{sourceButton}</div>}
+            {articleButtons && <div className="mb-8">{articleButtons}</div>}
             {tocItems.length > 0 && (
               <>
                 <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
