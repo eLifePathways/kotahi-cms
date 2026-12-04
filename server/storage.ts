@@ -365,6 +365,16 @@ export class DatabaseStorage {
     return updatedPublication
   }
 
+  // Returns the Kotahi manuscript ids of the publications it deleted.
+  async deletePublicationsByManuscriptIds(ids: string[]): Promise<string[]> {
+    const deleted = await db
+      .delete(publications)
+      .where(inArray(publications.kotahiManuscriptId, ids))
+      .returning({ kotahiManuscriptId: publications.kotahiManuscriptId })
+
+    return deleted.map(publication => publication.kotahiManuscriptId)
+  }
+
   async getPublicationsTotalCountForGroup(groupId: string): Promise<number> {
     const [totalCount] = await db
       .select({ count: count() })

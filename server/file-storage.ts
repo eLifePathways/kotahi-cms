@@ -1,7 +1,9 @@
 import { Readable } from 'stream'
 import type { Request, Response, NextFunction } from 'express'
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   NoSuchKey,
   PutObjectCommand,
   S3Client,
@@ -66,6 +68,37 @@ export const saveFile = async (
   )
 
   return `${UPLOADS_URL_PATH}/${key}`
+}
+
+// Deletes every file under a folder, such as "manuscripts/<id>/". One request
+// per file rather than DeleteObjects, which some MinIO versions reject from
+// newer SDKs; folders hold a handful of files.
+export const deleteFolder = async (folder: string): Promise<void> => {
+  assertSafeKey(folder)
+
+  if (!folder.endsWith('/')) {
+    throw new Error(`Folder must end with "/": ${folder}`)
+  }
+
+  let ContinuationToken: string | undefined
+
+  do {
+    const page = await s3.send(
+      new ListObjectsV2Command({
+        Bucket: S3_BUCKET,
+        Prefix: folder,
+        ContinuationToken,
+      }),
+    )
+
+    for (const { Key } of page.Contents ?? []) {
+      if (Key) {
+        await s3.send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key }))
+      }
+    }
+
+    ContinuationToken = page.NextContinuationToken
+  } while (ContinuationToken)
 }
 
 // Serves stored files at /uploads, streaming them from the bucket.

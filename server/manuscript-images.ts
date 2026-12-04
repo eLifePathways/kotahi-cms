@@ -1,7 +1,18 @@
-import { saveFile } from './file-storage'
+import { deleteFolder, saveFile } from './file-storage'
 
 // Manuscript images go to file storage under manuscripts/<Kotahi id>/, and
 // are served at /uploads/manuscripts/<Kotahi id>/<file>.
+
+const imagesFolder = (manuscriptId: string) => `manuscripts/${manuscriptId}/`
+
+// Deletes a manuscript version's images, e.g. once it's unpublished.
+export const deleteManuscriptImages = async (
+  manuscriptId: string,
+): Promise<void> => {
+  if (!manuscriptId) return
+
+  await deleteFolder(imagesFolder(manuscriptId))
+}
 
 const stringIsAValidUrl = (s: string): boolean => {
   try {
@@ -99,7 +110,7 @@ export const imagesHandler = async (
     const fileName = sanitizeFileName(`${folderName}-${baseName}`)
     const localUrl = await downloadFile(
       remoteSrc,
-      `manuscripts/${folderName}/${fileName}`,
+      `${imagesFolder(folderName)}${fileName}`,
     )
 
     if (!localUrl) {

@@ -1,6 +1,6 @@
 import { existsSync } from 'fs'
 import { storage } from './storage'
-import { imagesHandler } from './manuscript-images'
+import { deleteManuscriptImages, imagesHandler } from './manuscript-images'
 import { makeSvgsFromLatex } from './manuscript-math'
 import { MANUSCRIPTS_PUBLISHED_SINCE_DATE } from '@shared/queries'
 import { getValidDate, getYearFromInput, splitAuthorName } from '@shared/utils'
@@ -27,8 +27,9 @@ type KotahiSubmission = {
 }
 
 export type SyncResult = {
-  synced: number
   failed: Array<{ kotahiManuscriptId: string; error: string }>
+  synced: number
+  unpublished: number
 }
 
 const parseJson = <T>(value: string | null | undefined, fallback: T): T => {
@@ -231,15 +232,15 @@ export const syncFromKotahi = async (
 
   // Kotahi returns the latest published version of each manuscript, whose id
   // changes between versions; shortId does not.
-  const byShortId = new Map(existing.map(p => [p.kotahiShortId, p]))
+  const existingByShortId = new Map(existing.map(p => [p.kotahiShortId, p]))
 
-  const result: SyncResult = { synced: 0, failed: [] }
+  const result: SyncResult = { failed: [], synced: 0, unpublished: 0 }
 
   // Sequential on purpose: each manuscript may download several images.
   for (const manuscript of manuscripts) {
     try {
       const payload = await toPublicationPayload(groupId, manuscript)
-      const match = byShortId.get(manuscript.shortId)
+      const match = existingByShortId.get(manuscript.shortId)
 
       const publication: Publication | undefined = match
         ? await storage.updatePublication(match.id, payload)
@@ -256,6 +257,28 @@ export const syncFromKotahi = async (
         error: error instanceof Error ? error.message : String(error),
       })
     }
+  }
+
+  const existingByManuscriptId = existing.map(e => e.kotahiManuscriptId)
+  const incomingManuscriptsById = new Map(manuscripts.map(m => [m.id, m]))
+  const unpublishedManuscriptsId = existingByManuscriptId.filter(
+    e => !incomingManuscriptsById.has(e),
+  )
+
+  if (unpublishedManuscriptsId.length) {
+    const deletedManuscriptIds =
+      await storage.deletePublicationsByManuscriptIds(unpublishedManuscriptsId)
+
+    for (const manuscriptId of deletedManuscriptIds) {
+      await deleteManuscriptImages(manuscriptId).catch(error =>
+        console.error(
+          `Failed to delete images of unpublished manuscript ${manuscriptId}:`,
+          error,
+        ),
+      )
+    }
+
+    result.unpublished = deletedManuscriptIds.length
   }
 
   return result
