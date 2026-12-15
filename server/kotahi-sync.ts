@@ -4,7 +4,12 @@ import { deleteManuscriptImages, imagesHandler } from './manuscript-images'
 import { makeSvgsFromLatex } from './manuscript-math'
 import { pdfHandler } from './manuscript-pdf'
 import { MANUSCRIPTS_PUBLISHED_SINCE_DATE } from '@shared/queries'
-import { getValidDate, getYearFromInput, splitAuthorName } from '@shared/utils'
+import {
+  getValidDate,
+  getYearFromInput,
+  isKotahiSettingsFormData,
+  splitAuthorName,
+} from '@shared/utils'
 import type {
   InsertPublication,
   KotahiAuthor,
@@ -32,6 +37,10 @@ export type SyncResult = {
   synced: number
   unpublished: number
 }
+
+// Kotahi calls the CMS before it has finished publishing (a DOI, say, is
+// saved after the call), so a sync it asks for waits this long.
+const KOTAHI_SYNC_DELAY = 15_000
 
 const parseJson = <T>(value: string | null | undefined, fallback: T): T => {
   if (!value) return fallback
@@ -334,4 +343,55 @@ export const syncFromKotahi = async (
   await storage.setPublicationVersionNumbers(groupId, versionNumbers)
 
   return result
+}
+
+// Groups with a sync waiting to start. Each sync fetches everything the group
+// has published, so one waiting sync serves every call made before it starts.
+const scheduledSyncs = new Set<string>()
+
+// Each group's latest sync, so the next one waits for it rather than
+// overlapping it.
+const runningSyncs = new Map<string, Promise<void>>()
+
+const runScheduledSync = async (groupId: string): Promise<void> => {
+  // Read when the sync starts, as the settings may have changed in the wait.
+  const settings = await storage.getSettings(groupId, 'kotahi')
+
+  if (!settings || !isKotahiSettingsFormData(settings.formData)) {
+    throw new Error('Invalid Kotahi settings')
+  }
+
+  const { failed, synced, unpublished } = await syncFromKotahi(
+    groupId,
+    settings.formData,
+  )
+
+  console.log(
+    `Kotahi sync for group ${groupId}: ${synced} synced, ${unpublished} unpublished, ${failed.length} failed`,
+  )
+}
+
+// Syncs the group from Kotahi after KOTAHI_SYNC_DELAY, unless a sync is
+// already waiting.
+export const scheduleSyncFromKotahi = (groupId: string): void => {
+  if (scheduledSyncs.has(groupId)) return
+
+  scheduledSyncs.add(groupId)
+
+  setTimeout(() => {
+    scheduledSyncs.delete(groupId)
+
+    const previous = runningSyncs.get(groupId) ?? Promise.resolve()
+
+    const sync = previous
+      .then(() => runScheduledSync(groupId))
+      .catch(error => {
+        console.error(`Kotahi sync for group ${groupId} failed:`, error)
+      })
+      .finally(() => {
+        if (runningSyncs.get(groupId) === sync) runningSyncs.delete(groupId)
+      })
+
+    runningSyncs.set(groupId, sync)
+  }, KOTAHI_SYNC_DELAY)
 }

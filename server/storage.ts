@@ -907,6 +907,14 @@ export class DatabaseStorage {
     return group || undefined
   }
 
+  // a single kotahi group can exist multiple cms groups
+  async getGroupsByKotahiGroupId(kotahiGroupId: string): Promise<Group[]> {
+    return db
+      .select()
+      .from(groups)
+      .where(eq(groups.kotahiGroupId, kotahiGroupId))
+  }
+
   // Creates the group with its default settings and hero sections, all or
   // nothing.
   async createGroup(
