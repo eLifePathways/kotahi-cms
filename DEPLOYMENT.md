@@ -10,7 +10,9 @@ client on one port (default `5120`), next to a PostgreSQL database.
   with a bucket for the CMS. Every Kotahi instance needs one already, so the
   CMS can use the same service with its own bucket.
 - Either Docker, or Node.js 26+ with Yarn 4 (via Corepack).
-- A reachable Kotahi GraphQL endpoint for the publications sync.
+- A reachable Kotahi GraphQL endpoint for the publications sync. For Kotahi
+  to sync the CMS when it publishes, the CMS must be reachable from Kotahi
+  too.
 - Outbound access to Google Fonts (`fonts.google.com` and
   `fonts.googleapis.com`), for the font search in a group's settings and to
   check custom fonts. Visitors' browsers load the fonts from Google too.
@@ -98,6 +100,8 @@ server {
 4. In the group's settings, fill in its website details and look.
 5. Under the group's Publications, press Refresh Publications and check that
    publications and their reviews appear on its site, at `/<slug>`.
+6. In the Kotahi group's Configuration, set Publishing → CMS → CMS endpoint to
+   the CMS's public URL, so publishing and unpublishing in Kotahi sync the CMS.
 
 ## Updating
 
@@ -114,5 +118,10 @@ kotahi-cms`). A missing `POSTGRES_URL` or an unreachable database stops the
   were squashed. Use a fresh database.
 - **The sync fails**: check the endpoint and Kotahi group under the group's
   Settings → API. The error message from Kotahi is shown in the toast.
+- **Publishing in Kotahi doesn't update the site**: Kotahi's "Publishing CMS"
+  step shows why. A `404` means no CMS group is linked to that Kotahi group;
+  a network error means Kotahi can't reach the CMS endpoint it has. If the call
+  succeeded, the CMS logs the sync's result (or error) about 15 seconds later.
+  `POST /api/kotahi/sync` is unauthenticated by design; it only starts a sync.
 - **A group's site shows "Page not found"**: the group is inactive (only
   admins can see it) or the slug is wrong; check Admin → Manage Groups.

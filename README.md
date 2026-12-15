@@ -14,8 +14,9 @@ several groups, each with a site of its own.
   publication with its published reviews and decision, team, what we do and
   contact pages.
 - **Kotahi sync**: imports the latest published version of every manuscript in
-  a group's Kotahi group, including its images, maths and publishable review
-  fields.
+  a group's Kotahi group, including its images, maths, PDF and publishable
+  review fields. It runs by itself when Kotahi publishes or unpublishes, if
+  Kotahi is set up to call the CMS, and admins can run it at any time.
 - **Admin panel**: create groups; per group, edit page headers, team members,
   "what we do" sections and publications, and its settings: name,
   description, contact details, favicon, logo, hero image, colours, fonts
@@ -86,7 +87,7 @@ To run it without Docker, see [DEVELOPMENT.md](DEVELOPMENT.md#without-docker).
 │   ├── index.ts            # Express app: middleware, /api/trpc, Vite or static files
 │   ├── appRouter.ts        # Every tRPC procedure
 │   ├── trpc.ts             # Context (user from the JWT), public and admin procedures
-│   ├── routes.ts           # REST: image upload and serving stored files
+│   ├── routes.ts           # REST: image upload, stored files, Kotahi's sync call
 │   ├── file-storage.ts     # Files in S3 (MinIO in development)
 │   ├── storage.ts          # Database access and seeding
 │   ├── kotahi-sync.ts      # Pulls published manuscripts and reviews from Kotahi

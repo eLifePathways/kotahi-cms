@@ -146,10 +146,18 @@ its Settings → API.
 
 ### Syncing
 
-Go to the group's **Publications** and press **Refresh Publications**. The CMS
-fetches the latest published version of every manuscript in the Kotahi group,
-with its images, and updates the publications it already has. Run it again
-whenever you publish or republish in Kotahi.
+A sync fetches the latest published version of every manuscript in the Kotahi
+group, with its images, updates the publications the CMS already has, and
+removes the ones unpublished in Kotahi.
+
+If the Kotahi group has the CMS's address set (in Kotahi's Configuration,
+under Publishing → CMS → CMS endpoint), the sync runs by itself about 15
+seconds after you publish, republish or unpublish a manuscript in Kotahi. If
+Kotahi can't reach the CMS, publishing shows a failed "Publishing CMS" step.
+
+You can sync at any time: go to the group's **Publications** and press
+**Refresh Publications**. Do this after changes Kotahi doesn't announce, such
+as a new PDF, or if the Kotahi group has no CMS endpoint.
 
 If you've made a PDF of a manuscript in Kotahi (Production → Download → PDF),
 the sync copies the newest one and the publication page shows a **Download
@@ -218,7 +226,10 @@ counted, only full page loads, and the bounce rate is a placeholder.
 Ask an existing admin to create one under User Management.
 
 **I changed something in Kotahi, but the site hasn't changed.**
-Run Refresh Publications under the group's Publications.
+Publishing, republishing and unpublishing are picked up by themselves within a
+minute, if Kotahi has the CMS endpoint set. Anything else, such as a new PDF
+or a change made without republishing, needs Refresh Publications under the
+group's Publications.
 
 **Visitors see "Page not found" for a group's site.**
 The group isn't active, or the address has the wrong slug. Check Admin →

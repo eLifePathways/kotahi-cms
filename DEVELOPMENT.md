@@ -101,6 +101,18 @@ under its Settings → API.
 The group's Publications → Refresh Publications then runs the sync, and its
 site is at `/<slug>`.
 
+For Kotahi to sync the CMS when it publishes, set the CMS's address in the
+Kotahi group's Configuration, under Publishing → CMS → CMS endpoint: the CMS's
+base URL, without `/api`. A Kotahi under Docker reaches a CMS on your machine
+at `http://host.docker.internal:5120`. To call it by hand:
+
+```bash
+curl -i -X POST http://localhost:5120/api/kotahi/sync -H 'content-type: application/json' -d '{"groupId":"<Kotahi group id>"}'
+```
+
+It answers `202` and the sync starts about 15 seconds later; the server log
+shows its result.
+
 Kotahi only sends review and decision fields that its forms allow to be
 published. If a review is missing, check "Include when sharing or publishing?"
 on the fields of the Review and Decision forms in Kotahi.

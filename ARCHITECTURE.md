@@ -15,10 +15,11 @@ Kotahi group. Admin users are shared by every group.
  (React, TanStack   │                          /api/upload, /uploads   ─► S3 (MinIO in dev)      │
   Query, tRPC)      │                          everything else         ─► Vite (dev) or          │
                     │                                                     dist/public (prod)     │
-                    └───────────────────────────────┬────────────────────────────────────────────┘
-                                                    │ syncFromKotahi / kotahiGroups
-                                                    ▼
-                                             Kotahi GraphQL API
+                    └───────────────────────────────┬──────────────────────────▲─────────────────┘
+                                                    │ syncFromKotahi /         │ POST /api/kotahi/sync
+                                                    │ kotahiGroups             │ (on publish and unpublish)
+                                                    ▼                          │
+                                             Kotahi GraphQL API ────────── Kotahi
 ```
 
 The server also calls Google Fonts: for the catalogue behind the font search in
@@ -32,11 +33,11 @@ saving it.
 | `server/index.ts`                                | Builds the Express app: JSON body parsing (50 MB, for screenshots), cookies, analytics, request logging, then `/api/trpc`, the REST upload route, and Vite or static files. Checks the database and seeds the first admin user on start-up. |
 | `server/trpc.ts`                                 | tRPC set-up. `createContext` reads the `Authorization: Bearer` JWT and loads the user. `publicProcedure` is open; `adminProcedure` throws `UNAUTHORIZED` without a user.                                                                    |
 | `server/appRouter.ts`                            | Every procedure, grouped in `//#region` blocks (see [API](#api)). Exports the `AppRouter` type the client imports.                                                                                                                          |
-| `server/routes.ts`                               | `POST /api/upload` (multipart images, admin only), stored files at `/uploads`, and a JSON 404 for any other `/api` path.                                                                                                                    |
+| `server/routes.ts`                               | `POST /api/upload` (multipart images, admin only), `POST /api/kotahi/sync` (called by Kotahi, see [Kotahi sync](#kotahi-sync)), stored files at `/uploads`, and a JSON 404 for any other `/api` path.                                      |
 | `server/file-storage.ts`                         | Stores files in S3-compatible storage (MinIO in development) and serves them at `/uploads/<key>`.                                                                                                                                           |
 | `server/google-fonts.ts`                         | The Google Fonts catalogue (cached for a day) and the check that a custom font exists.                                                                                                                                                      |
 | `server/storage.ts`                              | All database reads and writes. Creating a group also seeds its settings rows and page headers, in one transaction (`seedDefaultsForGroup`).                                                                                                 |
-| `server/kotahi-sync.ts`                          | Fetches a group's published manuscripts from Kotahi and upserts its publications and reviews. Uses `manuscript-images.ts`, `manuscript-pdf.ts` and `manuscript-math.ts`. Also looks up a Kotahi group's name for a new group's default slug.                     |
+| `server/kotahi-sync.ts`                          | Fetches a group's published manuscripts from Kotahi and upserts its publications and reviews, and schedules the syncs Kotahi asks for (`scheduleSyncFromKotahi`). Uses `manuscript-images.ts`, `manuscript-pdf.ts` and `manuscript-math.ts`. Also looks up a Kotahi group's name for a new group's default slug. |
 | `server/auth.ts`, `server/middleware.ts`         | Password hashing (bcrypt), JWT signing and checking, and `requireAuth` for the upload route.                                                                                                                                                |
 | `server/analytics.ts`, `server/analytics-api.ts` | Page-view tracking middleware, and the queries behind the analytics procedures.                                                                                                                                                             |
 | `server/db.ts`, `server/migrate.ts`              | The Drizzle client, and the migration runner used by `yarn db:migrate`.                                                                                                                                                                     |
@@ -44,7 +45,8 @@ saving it.
 
 ## API
 
-Everything except the image upload is a tRPC procedure at `/api/trpc`, with
+Everything except the image upload and Kotahi's sync call is a tRPC procedure
+at `/api/trpc`, with
 superjson so dates and other types survive the trip. Inputs are validated with
 Zod, mostly the `drizzle-zod` insert schemas from `shared/schema.ts`.
 
@@ -165,8 +167,9 @@ publication's short id, a section's slug, a page header's name.
 
 ## Kotahi sync
 
-`syncFromKotahi` (a group's Admin → Publications → Refresh Publications) syncs
-one group:
+`syncFromKotahi` syncs one group. It runs when an admin presses Admin →
+Publications → Refresh Publications, or when Kotahi asks for it (see
+[Sync on publish](#sync-on-publish)):
 
 1. Reads the group's `kotahi` settings and sends the
    `manuscriptsPublishedSinceDate` query from `shared/queries.ts` to the
@@ -184,6 +187,31 @@ one group:
 4. Reviews are matched by their Kotahi id: new ones are added, changed ones
    updated, and ones Kotahi no longer returns are removed. Reviews with no
    publishable fields are skipped.
+5. Publications whose Kotahi version is no longer returned (unpublished in
+   Kotahi) are deleted, with their images.
+
+### Sync on publish
+
+When a Kotahi group has a CMS endpoint (in Kotahi's configuration, Publishing
+→ CMS → CMS endpoint), Kotahi calls `POST <endpoint>/api/kotahi/sync` with
+`{ "groupId": "<Kotahi group id>" }` each time it publishes a manuscript, and
+after it saves an unpublished one.
+
+- The CMS answers straight away: `202` once a sync is scheduled for every CMS
+  group linked to that Kotahi group, `400` if `groupId` isn't a UUID, `404` if
+  no group uses it. Kotahi shows a failure as the "Publishing CMS" step of
+  publishing, and retries only on `5xx` and `429`.
+- The sync starts about 15 seconds later, as Kotahi saves some of what it
+  publishes (a DOI, for example) after making the call. It reads the group's
+  `kotahi` settings when it starts, and logs its result.
+- Calls for a group that arrive while its sync is waiting share that sync, as
+  every sync fetches all the group's published manuscripts. A sync that becomes
+  due while the group's previous one is still running waits for it to finish.
+- The call isn't authenticated and carries no data: at most, a forged call
+  brings a sync forward, from the endpoint and with the API key set in the
+  CMS.
+- The schedule is held in memory, so a restart drops a waiting sync. The next
+  publish or a manual Refresh Publications catches up.
 
 ## Files
 
